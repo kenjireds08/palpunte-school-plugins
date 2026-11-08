@@ -31,10 +31,14 @@ IMPORTANT: 納品前に以下をすべて確認する。1 つでも抜けると�
 - [ ] Next.js の `'use client'` コンポーネントに `SUPABASE_SERVICE_ROLE_KEY` / `NEXT_PUBLIC_*` 以外の機密が漏れていない — **OWASP A02: Cryptographic Failures**
 - [ ] `middleware.ts` の `matcher` の除外パターンが広すぎないか（認可バイパスの穴になる） — **OWASP A01: Broken Access Control / A07: Identification and Authentication Failures**
 - [ ] Storage 署名 URL 発行時に `expiresIn` を必ず明示（デフォルト未指定だと長期間有効な URL がログや履歴に流出する。納品アプリの画像 / PDF 表示でありがち） — **OWASP A02: Cryptographic Failures / A04: Insecure Design**
+- [ ] 本人確認書類（免許証・保険証など）の画像は**非公開のバケット**に置き、見せるときは短い期限つきの署名付き URL（`createSignedUrl`）だけにする（公開バケットや期限なしの URL にしない） — **OWASP A01: Broken Access Control**
+- [ ] 本人確認が済んだ書類画像は消して「確認済み」の結果だけ残す。残す必要があるなら保存期間を決め、過ぎたら自動で消す — **OWASP A04: Insecure Design**
+- [ ] 退会した人・登録を途中でやめた人のデータを、本番アプリから届く場所に置き続けない（法律で保存が必要な分は、アプリから届かない別の保管場所へ移す） — **OWASP A04: Insecure Design**
 - [ ] Supabase Auth の Redirect URL allowlist に `*` / `localhost` / `http://` スキームが本番環境に残っていない（PWA 予約管理アプリのメールリンク認証で狙われる） — **OWASP A07: Identification and Authentication Failures / A10: SSRF 隣接**
 - [ ] `emailRedirectTo` / `signInWithOAuth.redirectTo` を **URL パラメータや外部入力から動的生成していない**（Open Redirect → フィッシング踏み台になる。サーバー側で allowlist ドメインに固定する） — **OWASP A01: Broken Access Control / A10: SSRF 隣接**
 - [ ] Supabase Auth ダッシュボードで **Rate Limit（Magic Link / OTP / Signup）** を本番値に設定済み（デフォルトはゆるめで総当たり耐性が低い） — **OWASP A07: Identification and Authentication Failures**
 - [ ] **SECURITY DEFINER 関数には `SET search_path = public, pg_temp` を明示**（未固定だと search_path ハイジャックで悪意のある同名関数を呼ばされ権限昇格。`CREATE FUNCTION ... SECURITY DEFINER SET search_path = public, pg_temp AS $$ ... $$`） — **OWASP A03: Injection / A04: Insecure Design**
+- [ ] **SECURITY DEFINER 関数には、作ったら必ず `REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated;` を付ける**（関数は作った瞬間に誰でも実行できる権限が自動で付くため。下の「SECURITY DEFINER 関数の3点セット」参照） — **OWASP A01: Broken Access Control**
 - [ ] RPC や `rest/v1/rpc/` 経由の関数で、ユーザー入力を `EXECUTE format('... %s', input)` で組み立てていない（**%L / %I で必ず quote**、または bind 変数を使う） — **OWASP A03: Injection**
 - [ ] カラムレベルで機密列を制限している（例: `payments.amount` を admin ロールのみ / `users.phone` / `users.line_id` は本人のみ見えるようビュー or `GRANT SELECT (col1, col2) ON TABLE` で隔離） — **OWASP A01: Broken Access Control**
 - [ ] 納品前に `npm audit --omit=dev` / `pnpm audit --prod` を 1 回走らせ、**High / Critical がゼロ**を確認（本番依存の既知脆弱性検出） — **OWASP A06: Vulnerable and Outdated Components**
@@ -42,6 +46,37 @@ IMPORTANT: 納品前に以下をすべて確認する。1 つでも抜けると�
 - [ ] **`CREATE TABLE` 後に `GRANT` 文を必ず付与**（後述「Data API デフォルト変更」セクション参照。2026-05-30 以降の新規プロジェクト / 10-30 以降の既存プロジェクトで必須化） — **OWASP A01: Broken Access Control / A05: Security Misconfiguration**
 
 ※ 上記項目は OWASP Top 10 2021 のうち **A01 (Broken Access Control)** / **A02 (Cryptographic Failures)** / **A03 (Injection)** / **A04 (Insecure Design)** / **A05 (Security Misconfiguration)** / **A06 (Vulnerable and Outdated Components)** / **A07 (Identification and Authentication Failures)** / **A10 (SSRF)** をカバー。`@agent-security-auditor` は A08 (Software and Data Integrity Failures) / A09 (Security Logging and Monitoring Failures) も見る。
+
+## SECURITY DEFINER 関数の3点セット（作ったら必ず書く）
+
+`SECURITY DEFINER` の関数は、呼んだ人ではなく**関数を作った人（管理者）の権限**で動きます。しかも Supabase では、関数を作った瞬間に「ログインしていない人（anon）」「ログインした人（authenticated）」にも実行権限が**自動で付きます**。そのままだと、ブラウザから `/rest/v1/rpc/<関数名>` を直接呼ぶだけで、RLS を飛び越えて他人のデータを読み書きできてしまいます。
+
+`CREATE FUNCTION` と同じ migration ファイルに、次の3つを必ずセットで書きます:
+
+```sql
+-- 1. 関数を作る（search_path を固定する）
+create or replace function public.your_function(target_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  -- ...
+end;
+$$;
+
+-- 2. 自動で付いた実行権限を、全員から外す（PUBLIC だけでは足りない）
+revoke execute on function public.your_function(uuid) from public, anon, authenticated;
+
+-- 3. 本当に呼ぶ必要がある役だけに戻す（例: サーバー側だけ）
+grant execute on function public.your_function(uuid) to service_role;
+```
+
+- **`FROM PUBLIC` だけでは穴が残ります**。anon / authenticated にも個別に付いているので、3つとも書きます
+- ログインした利用者がアプリから呼ぶ関数（ユーザーのログイン情報で `rpc()` を呼ぶもの）は、3 の GRANT を `authenticated` にします。`service_role` だけにすると本番でエラーになります
+- RLS のポリシーの中で使っている関数（`auth.uid()` を使って自分の情報だけを返す小さな関数など）は、REVOKE するとポリシーが動かなくなります。外す前に、どこから使われているかを確認します
+- 「スキーマごとまとめて権限を外す」設定（`ALTER DEFAULT PRIVILEGES ... IN SCHEMA public`）は、テーブルには効いても**関数には効きません**。関数は1つずつこの3点セットで守ります
 
 ## Supabase 固有の落とし穴（よくあるミス・補足）
 

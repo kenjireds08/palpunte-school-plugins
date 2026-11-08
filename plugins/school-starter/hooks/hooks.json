@@ -11,6 +11,10 @@
           {
             "type": "command",
             "command": "if command -v node >/dev/null 2>&1; then node \"${CLAUDE_PLUGIN_ROOT}/scripts/guard-env-access.js\"; fi"
+          },
+          {
+            "type": "command",
+            "command": "if command -v node >/dev/null 2>&1; then node \"${CLAUDE_PLUGIN_ROOT}/scripts/guard-inline-secrets.js\"; fi"
           }
         ]
       },
@@ -69,6 +73,10 @@
           {
             "type": "command",
             "command": "if command -v node >/dev/null 2>&1; then node \"${CLAUDE_PLUGIN_ROOT}/scripts/check-dependency-prs.js\"; fi"
+          },
+          {
+            "type": "command",
+            "command": "if command -v node >/dev/null 2>&1; then node \"${CLAUDE_PLUGIN_ROOT}/scripts/check-settings-local.js\"; fi"
           }
         ]
       },

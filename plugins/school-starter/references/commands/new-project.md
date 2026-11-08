@@ -190,10 +190,24 @@ yarn-error.log*
 # vercel
 .vercel
 
+# Claude Code の自分だけの設定（承認したコマンドがそのまま保存されるため）
+.claude/settings.local.json
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
 ```
+
+#### `vercel.json`（技術スタックに Vercel を使う場合のみ）
+
+Vercel のサーバー側の処理を東京で動かすための設定。何も書かないとアメリカで動き、東京の Supabase とのやり取りで画面表示に数秒かかることがある。
+
+- ファイルが無ければ、次の内容で作る:
+```json
+{ "regions": ["hnd1"] }
+```
+- すでにある場合は上書きせず、`regions` が無いときだけ `"regions": ["hnd1"]` を足す
+- Vercel を使わない構成（Cloudflare など）では作らない
 
 ### 4-2. docs/ ディレクトリと初期ファイル
 

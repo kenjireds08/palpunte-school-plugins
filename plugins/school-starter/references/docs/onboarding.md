@@ -27,7 +27,7 @@ CLAUDE.md は Claude に読ませる「指示書」。書き方のコツを知�
 
 Hook はツール実行前後やセッション開始時など特定タイミングで自動実行されるシェルコマンド・HTTP エンドポイント。受講生が独自の自動化を仕込みたくなったときの最低限知識。
 
-- **配置場所 6 種類**: `~/.claude/settings.json`（マシン全プロジェクト共通）/ `.claude/settings.json`（プロジェクト固有・Git 共有可）/ `.claude/settings.local.json`（プロジェクト固有・gitignored）/ 管理ポリシー設定（組織全体）/ プラグインの `hooks/hooks.json`（プラグイン有効時）/ スキル・サブエージェントのフロントマター
+- **配置場所 6 種類**: `~/.claude/settings.json`（マシン全プロジェクト共通）/ `.claude/settings.json`（プロジェクト固有・Git 共有可）/ `.claude/settings.local.json`（プロジェクト固有・自分だけの設定。Claude Code が**この PC のグローバルの除外リスト**に足すだけなので、一度 git に追加して追跡済みになったファイルや、別の PC で作ったリポジトリでは GitHub に上がってしまう。確認画面で「Yes, and don't ask again」を選んだコマンドがそのまま保存されるため、コマンドに秘密の値を直接書かない）/ 管理ポリシー設定（組織全体）/ プラグインの `hooks/hooks.json`（プラグイン有効時）/ スキル・サブエージェントのフロントマター
 - **主要イベント**: `SessionStart`（開始時）/ `UserPromptSubmit`（受講生発話）/ `PreToolUse`（ツール実行前・ブロック可）/ `PostToolUse`（ツール実行後）/ `PreCompact`（/compact 実行前）/ `Stop`（応答完了時）/ `SessionEnd`（終了時）
 - **マッチャーパターン**: `"Bash"`（完全一致）/ `"Edit|Write"`（パイプ区切り）/ `"mcp__.*"`（正規表現で MCP 全部）/ 省略 or `"*"` で全マッチ
 - **`if` フィールドで絞り込み**: `if: "Bash(rm -rf *)"` のように権限ルール構文で更にフィルタ可能（例: rm -rf を含む Bash のみ反応）

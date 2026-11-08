@@ -138,6 +138,40 @@ git log --all --diff-filter=A -p -- ".env*" ".env" ":(exclude).env.example" ":(e
 
 ---
 
+### 項目 2-b: `.claude/settings.local.json` が git に乗っていないか・中に秘密の値がないか
+
+**一言で言うと**: Claude Code の確認画面で「Yes, and don't ask again（今後は聞かない）」を選ぶと、承認したコマンドがそのまま `.claude/settings.local.json` に保存されます。コマンドにパスワードやキーを直接書いていた場合、**値ごとこのファイルに残ります**。このファイルは自動で除外リストに入りますが、一度 git に追加して追跡済みになっていたり、別の PC で作ったリポジトリだったりすると、GitHub に上がってしまいます。
+
+**コピペ先**: **ターミナル（プロジェクトフォルダ内）**
+
+**確認方法**（項目 2 と同じく、まとめて 1 回で見る）:
+
+```bash
+git ls-files .claude/settings.local.json
+```
+
+何も出力されなければ「追跡されていない」ので OK。続けて、中に秘密の値が直接書かれたルールがないかを、**値を画面に出さずに件数だけ**数えます:
+
+```bash
+grep -cE 'PGPASSWORD=(\\")?[^$"\\ ]|Bearer [A-Za-z0-9]|sk-ant-|sk-proj-|sb_secret_|sbp_|ghp_|github_pat_|AIza|ntn_|eyJ[A-Za-z0-9_-]+\.eyJ|://[^:/ ]+:[^$@ ]+@' .claude/settings.local.json
+```
+
+`0` なら OK（ファイルが無いと「No such file」と出ますが、それも OK）。
+
+**PASS の条件**: 1 つ目の出力が空、かつ 2 つ目が `0`（またはファイルが無い）
+
+**FAIL の対処**:
+1. **追跡されていた場合**: `git rm --cached .claude/settings.local.json` を実行し、リポジトリの `.gitignore` に `.claude/settings.local.json` の 1 行を足してコミットする（手元のファイルは消えません）
+2. **秘密の値が見つかった場合**: ファイルを自分で開き、`PGPASSWORD=` や `Bearer`、キーの文字列が入ったルールの行を削除する（**Claude に中身を表示させない**。値がチャットに残るため）
+3. **両方に当てはまり、GitHub に push 済みの場合**: 履歴に値が残っているので、該当するキー・パスワードを作り直す（項目 2 の FAIL の対処と同じ）
+
+**注意**: school-starter はコマンドへの直書きをその場で止め、起動時にもこのファイルを点検しています。この項目は、その見張りを入れる前に保存されたルールが残っていないかの最終確認です。
+
+**N/A になるケース**:
+- `.claude/settings.local.json` が無い
+
+---
+
 ### 項目 3: `npm audit` の Critical / High が 0 か
 
 **一言で言うと**: 使っているライブラリに「**緊急（Critical）**」「**高リスク（High）**」の既知の脆弱性がないか自動チェックします。
@@ -555,6 +589,7 @@ curl -s -o /dev/null -w "%{http_code}\n" \
 |---|------|------|------|
 | 1 | Vercel 環境変数 Sensitive flag | ✅ PASS / ❌ FAIL / ⚠️ 要確認 / ➖ N/A | 例: SUPABASE_SERVICE_ROLE_KEY のみ要確認 |
 | 2 | .env* git 履歴漏れ | ✅ / ❌ / ⚠️ / ➖ | |
+| 2-b | settings.local.json の追跡・直書き | ✅ / ❌ / ⚠️ / ➖ | |
 | 3 | npm audit (Critical/High) | ✅ / ❌ / ⚠️ / ➖ | 例: 0 vulnerabilities |
 | 4 | 本番 HTTPS / セキュリティヘッダー | ✅ / ❌ / ⚠️ / ➖ | 例: HSTS / X-Frame / nosniff / Referrer + CSP（クライアント案件は必須） |
 | 5 | Supabase RLS 全テーブル ON | ✅ / ❌ / ⚠️ / ➖ | |

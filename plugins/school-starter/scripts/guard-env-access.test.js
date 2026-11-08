@@ -15,7 +15,7 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { detect } = require('./guard-env-access.js');
+const { detect, detectEnvDump } = require('./guard-env-access.js');
 
 const HOOK_PATH = path.join(__dirname, 'guard-env-access.js');
 
@@ -107,4 +107,60 @@ test('exit code: 通過時は 0', () => {
 test('不正な JSON 入力は素通し（exit 0）', () => {
   const r = spawnSync(process.execPath, [HOOK_PATH], { input: 'not json', encoding: 'utf8' });
   assert.strictEqual(r.status, 0);
+});
+
+// --- 環境変数を丸ごと出すコマンド（2026-11-08 追加） ---
+
+const ENV_DUMP_BLOCK = [
+  ['printenv', '一覧'],
+  ['printenv SUPABASE_SERVICE_ROLE_KEY', '1つの値'],
+  ['env', '引数なしの env'],
+  ['env | grep KEY', 'env を grep'],
+  ['env | sort', 'env を並べ替え'],
+  ['npm run build && env', 'チェーンの後半'],
+  ['pgrep -fl node', 'pgrep -fl'],
+  ['pgrep -lf next', 'pgrep -lf'],
+  ['pgrep -f -l node', 'フラグを分けた pgrep'],
+  ['ps e', 'ps e'],
+  ['ps eww 1234', 'ps eww'],
+  ['ps auxe', 'ps auxe'],
+  ['ps -p 1234 -E', 'ps -E'],
+];
+
+const ENV_DUMP_PASS = [
+  ['env NODE_ENV=production npm run build', '変数を付けて実行'],
+  ['/usr/bin/env node script.js', 'env 経由で node を呼ぶ'],
+  ['npx cross-env NODE_ENV=test jest', 'cross-env'],
+  ['pgrep -f "next dev"', 'l なしの pgrep'],
+  ['pgrep -f node', 'pgrep -f'],
+  ['ps -ef | grep node', 'ps -ef'],
+  ['ps aux | grep next', 'ps aux'],
+  ['ps -p 1234', 'ps -p'],
+  ['ps aux | grep -E "node|next"', 'ps aux のあとの grep -E（パイプの先の -E は ps のものではない）'],
+  ['ps -ef | grep -iE next', 'ps -ef のあとの grep -iE'],
+  ['ps -p 1234 | sed -E s/a/b/', 'ps のあとの sed -E'],
+  ['[ -n "${SUPABASE_URL+x}" ] && echo "設定あり" || echo "未設定"', '推奨の存在確認'],
+  ['cat .env.example', '無関係'],
+  ['npm run dev:env', 'スクリプト名に env'],
+  ['vercel env ls', 'vercel env（別の deny で扱う）'],
+  ['cp .env.example .env.local', 'コピー'],
+  ['git log --oneline', '無関係'],
+];
+
+test('detectEnvDump(): 止めるべきケース', () => {
+  for (const [cmd, desc] of ENV_DUMP_BLOCK) {
+    assert.strictEqual(detectEnvDump(cmd), true, `BLOCK されるべき: ${desc} :: ${cmd}`);
+  }
+});
+
+test('detectEnvDump(): 通すべきケース', () => {
+  for (const [cmd, desc] of ENV_DUMP_PASS) {
+    assert.strictEqual(detectEnvDump(cmd), false, `PASS されるべき: ${desc} :: ${cmd}`);
+  }
+});
+
+test('exit code: 環境変数を丸ごと出すコマンドは 2・推奨の書き方は 0', () => {
+  assert.strictEqual(runExit('printenv'), 2);
+  assert.strictEqual(runExit('pgrep -fl node'), 2);
+  assert.strictEqual(runExit('[ -n "${VAR+x}" ] && echo "設定あり" || echo "未設定"'), 0);
 });

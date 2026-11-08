@@ -80,8 +80,24 @@ function detect(cmd) {
   return READ_PATTERNS.some((p) => p.test(cmd));
 }
 
+// 環境変数の値を丸ごと画面に出すコマンド（2026-11-08 追加）
+// 存在確認のつもりで値を出してしまう事故を止める。狙いを絞り、普段のコマンドは通す:
+//   - `ps -ef` / `ps aux`（環境変数は出ない）は通す。止めるのは BSD 形式の e（`ps e` / `ps eww` / `ps auxe`）と `-E`
+//   - `env FOO=bar cmd`（変数を付けて実行）は通す。止めるのは引数なしの `env`（一覧表示）だけ
+//   - `pgrep -f 名前` は通す。止めるのは l を含む `pgrep -fl` / `pgrep -lf`
+const ENV_DUMP_PATTERNS = [
+  /(^|[;&|(]\s*|\s)printenv\b/,
+  /(^|[;&|(]\s*)env\s*($|[|;&)>])/,
+  /\bpgrep\s+(?:-\w+\s+)*-\w*l/,
+  /\bps\s+(?:[^\s\-|;&]*e[^\s|;&]*|(?:[^\s|;&]+\s+)*-\w*E)(\s|$|[|;&])/,
+];
+
+function detectEnvDump(cmd) {
+  return ENV_DUMP_PATTERNS.some((p) => p.test(cmd));
+}
+
 // テストから直接呼べるよう export（Hook 実行時は module.parent が無い）
-module.exports = { detect, hasSecretEnvRef };
+module.exports = { detect, hasSecretEnvRef, detectEnvDump };
 
 if (require.main === module) {
   let data = '';
@@ -96,6 +112,17 @@ if (require.main === module) {
             '.env / .env.local 等の中身は API キー・認証情報を含むため読み取りを拒否します。' +
             '値の確認が必要なら「ファイルが存在するか」だけを確認する（中身は開かない）か、' +
             'Vercel など本番側の環境変数で管理してください。'
+        );
+        playAlertSound();
+        process.exit(2); // blocking
+      }
+      if (detectEnvDump(cmd)) {
+        console.error(
+          '[Hook] BLOCKED: 環境変数の値を丸ごと画面に出すコマンドを検出しました' +
+            '（printenv / 引数なしの env / pgrep -fl / ps e など）。' +
+            '出た値は会話の記録に残り、キーの作り直しが必要になります。\n' +
+            '書き直し方: 設定されているかだけを確かめるなら [ -n "${VAR+x}" ] && echo "設定あり" || echo "未設定" 、' +
+            'プログラムが動いているかを見るなら pgrep -f 名前（l を付けない）や ps -ef を使ってください。'
         );
         playAlertSound();
         process.exit(2); // blocking
