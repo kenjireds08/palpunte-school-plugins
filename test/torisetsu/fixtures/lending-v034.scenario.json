@@ -1,0 +1,541 @@
+{
+  "app": {
+    "name": "みほん工房 道具の貸し出し",
+    "baseUrl": "https://tool-lending.example.com/",
+    "practice": true,
+    "press": "none",
+    "allowConfirm": []
+  },
+  "roles": {
+    "guest": {
+      "viewport": "desktop",
+      "state": false,
+      "login": [
+        {
+          "do": "goto",
+          "path": "/"
+        }
+      ]
+    },
+    "member": {
+      "viewport": "desktop",
+      "login": [
+        {
+          "do": "goto",
+          "path": "/"
+        },
+        {
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "会員 見本花子"
+          }
+        },
+        {
+          "do": "waitFor",
+          "path": "/member/home"
+        }
+      ]
+    },
+    "staff": {
+      "viewport": "desktop",
+      "login": [
+        {
+          "do": "goto",
+          "path": "/"
+        },
+        {
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "係 見本一郎"
+          }
+        },
+        {
+          "do": "waitFor",
+          "path": "/staff/home"
+        }
+      ]
+    }
+  },
+  "forbid": {
+    "buttons": [
+      "キャンセル",
+      "削除",
+      "ログアウト",
+      "ログイン",
+      "申し込む",
+      "貸し出しを記録",
+      "下書き保存",
+      "設定を保存"
+    ],
+    "viewOnly": [
+      "/member/reserve"
+    ]
+  },
+  "cuts": [
+    {
+      "slug": "01-login",
+      "role": "guest",
+      "title": "ログインの画面",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "role": "button",
+            "name": "会員 見本花子"
+          },
+          "label": "デモ用のボタンです。押すと、会員（見本花子さん）としてログインします。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "button",
+            "name": "係 見本一郎"
+          },
+          "label": "押すと、係（見本一郎さん）として係の画面に入ります。"
+        }
+      ],
+      "caption": "メールアドレスとパスワードでもログインできます。動作確認ではデモ用のボタンを使います。"
+    },
+    {
+      "slug": "02-member-home",
+      "role": "member",
+      "title": "会員のホーム",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/member/home"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "role": "button",
+            "name": "借りる"
+          },
+          "label": "道具を借りる画面を開きます。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "button",
+            "name": "予約の申込"
+          },
+          "label": "道具の予約を申し込む画面を開きます。"
+        },
+        {
+          "n": 3,
+          "target": {
+            "role": "button",
+            "name": "申込の履歴"
+          },
+          "label": "出した申し込みと、受け付けの状況を確かめられます。"
+        }
+      ],
+      "caption": "ログインすると、今借りている道具と、返す日が出ます。"
+    },
+    {
+      "slug": "03-borrow",
+      "role": "member",
+      "title": "道具を借りる",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/member/borrow"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "role": "button",
+            "name": "棚の番号を読む"
+          },
+          "label": "道具の棚の番号を読み取ります。借りる道具は棚の番号で選びます。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "button",
+            "name": "電動ドリル"
+          },
+          "label": "借りる道具の種類（電動ドリル・のこぎり・はんだごて）を選びます。"
+        },
+        {
+          "n": 3,
+          "target": {
+            "role": "button",
+            "name": "貸し出しを記録"
+          },
+          "label": "ここを押すと、選んだ道具の貸し出しが記録されます。"
+        }
+      ],
+      "caption": "その日に借りた道具は、画面の下に出ます。"
+    },
+    {
+      "slug": "04-reserve",
+      "role": "member",
+      "title": "道具の予約",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/member/reserve"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "role": "combobox",
+            "hasText": "作業台つきの予約"
+          },
+          "label": "予約の種類を選びます。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "radio",
+            "name": "1日"
+          },
+          "label": "1日・半日・時間ごとから、借りる長さを選びます。"
+        },
+        {
+          "n": 3,
+          "target": {
+            "role": "textbox",
+            "name": "開始日"
+          },
+          "label": "使う日（開始日と終了日）を入れます。"
+        },
+        {
+          "n": 4,
+          "target": {
+            "role": "button",
+            "name": "申し込む"
+          },
+          "label": "ここを押すと、係に申し込みが届きます。"
+        }
+      ],
+      "caption": "今月あと何回予約できるかも、この画面で確かめられます。"
+    },
+    {
+      "slug": "05-requests",
+      "role": "member",
+      "title": "申し込みの状況の確認",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/member/requests"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "role": "combobox",
+            "hasText": "年"
+          },
+          "label": "見たい月を選びます。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "tablist"
+          },
+          "label": "受付待ち・受付済み・お断りなど、状況ごとに絞り込めます。"
+        }
+      ],
+      "caption": "出した申し込みが、受け付けられたかどうかを確かめる画面です。"
+    },
+    {
+      "slug": "06-staff-home",
+      "role": "staff",
+      "title": "係のホーム",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/staff/home"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "role": "link",
+            "name": "申込の確認"
+          },
+          "label": "届いた申し込みを確かめて、受け付ける画面を開きます。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "columnheader",
+            "name": "貸出の回数"
+          },
+          "label": "会員ごとの利用日数・貸出の回数・延長の回数が一覧で並びます。"
+        }
+      ],
+      "caption": "今日の来館の人数や、受付待ちの件数がひと目で分かります。"
+    },
+    {
+      "slug": "07-requests-desk",
+      "role": "staff",
+      "title": "申し込みの受け付け",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/staff/requests"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "placeholder": "会員の名前で検索..."
+          },
+          "label": "申し込んだ人の名前で探せます。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "button",
+            "name": "予約"
+          },
+          "label": "予約・延長・修理の連絡など、申し込みの種類で絞り込めます。"
+        },
+        {
+          "n": 3,
+          "target": {
+            "role": "heading",
+            "name": "受付待ち一覧"
+          },
+          "label": "まだ受け付けていない申し込みが並びます。"
+        },
+        {
+          "n": 4,
+          "target": {
+            "role": "heading",
+            "name": "申込の詳細"
+          },
+          "label": "一覧の申し込みを選ぶと、ここに中身が出て、受け付けの手続きができます。"
+        }
+      ]
+    },
+    {
+      "slug": "08-reports",
+      "role": "staff",
+      "title": "貸し出しの記録の確認",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/staff/reports"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "role": "button",
+            "name": "記録詳細 日ごとの貸出記録"
+          },
+          "label": "日ごとの貸し出しの記録を表示します。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "columnheader",
+            "name": "貸出時刻"
+          },
+          "label": "会員ごとに、借りた時刻と返した時刻が並びます。"
+        },
+        {
+          "n": 3,
+          "target": {
+            "role": "button",
+            "name": "表を保存"
+          },
+          "label": "表をファイルにして保存できます。"
+        }
+      ],
+      "caption": "月の集計の画面で、全員の日ごとの貸し出しを確かめられます。"
+    }
+  ],
+  "videos": [
+    {
+      "id": "member",
+      "chapter": 1,
+      "title": "会員の使い方の流れ",
+      "role": "member",
+      "maxSec": 50,
+      "voice": {
+        "character": "冥鳴ひまり",
+        "style": "ノーマル"
+      },
+      "steps": [
+        {
+          "sleep": 0.3,
+          "do": "goto",
+          "path": "/"
+        },
+        {
+          "say": "ログインの画面で、会員のボタンを押してログインします。",
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "会員 見本花子"
+          }
+        },
+        {
+          "say": "ホームから、道具を借りる画面を開きます。",
+          "do": "click",
+          "target": {
+            "role": "link",
+            "name": "借りる",
+            "first": true
+          }
+        },
+        {
+          "say": "道具の種類を選んで、記録のボタンで貸し出します。",
+          "do": "point",
+          "target": {
+            "role": "button",
+            "name": "電動ドリル"
+          }
+        },
+        {
+          "sleep": 1,
+          "do": "point",
+          "target": {
+            "role": "button",
+            "name": "貸し出しを記録"
+          }
+        },
+        {
+          "say": "予約は、予約の申込の画面から申し込みます。",
+          "do": "click",
+          "target": {
+            "role": "link",
+            "name": "予約の申込",
+            "first": true
+          }
+        },
+        {
+          "say": "種類と日付を入れて、申し込むを押すと届きます。",
+          "do": "point",
+          "target": {
+            "role": "button",
+            "name": "申し込む"
+          }
+        }
+      ]
+    },
+    {
+      "id": "staff",
+      "chapter": 2,
+      "title": "係の使い方の流れ",
+      "role": "staff",
+      "maxSec": 40,
+      "voice": {
+        "character": "冥鳴ひまり",
+        "style": "ノーマル"
+      },
+      "steps": [
+        {
+          "sleep": 0.3,
+          "do": "goto",
+          "path": "/"
+        },
+        {
+          "say": "係のボタンを押して、係の画面にログインします。",
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "係 見本一郎"
+          }
+        },
+        {
+          "say": "ホームで、会員ごとの利用をまとめて見られます。",
+          "do": "point",
+          "target": {
+            "role": "columnheader",
+            "name": "貸出の回数"
+          }
+        },
+        {
+          "say": "申込の確認を開くと、受付待ちの申し込みが並びます。",
+          "do": "click",
+          "target": {
+            "role": "link",
+            "name": "申込の確認"
+          }
+        },
+        {
+          "say": "申し込みを選ぶと、ここに中身が出て受け付けできます。",
+          "do": "point",
+          "target": {
+            "role": "heading",
+            "name": "申込の詳細"
+          }
+        },
+        {
+          "say": "月の集計では、日ごとの貸し出しの記録を確かめられます。",
+          "do": "click",
+          "target": {
+            "role": "link",
+            "name": "月の集計"
+          }
+        },
+        {
+          "sleep": 1,
+          "do": "point",
+          "target": {
+            "role": "columnheader",
+            "name": "貸出時刻"
+          }
+        }
+      ]
+    }
+  ],
+  "guide": {
+    "title": "みほん工房 道具の貸し出し 動作確認ガイド",
+    "about": "こちらの資料は、みほん工房 道具の貸し出しで、会員が道具を借りて予約を申し込むまでの流れと、係の申し込みの受け付けと貸し出しの記録の確認を説明した資料です。",
+    "lead": [
+      "ログインと貸し出し",
+      "予約の申し込みと状況の確認",
+      "係の受け付けと記録の確認"
+    ],
+    "chapters": [
+      {
+        "title": "会員の画面",
+        "cuts": [
+          "01-login",
+          "02-member-home",
+          "03-borrow",
+          "04-reserve",
+          "05-requests"
+        ]
+      },
+      {
+        "title": "係の画面",
+        "cuts": [
+          "06-staff-home",
+          "07-requests-desk",
+          "08-reports"
+        ]
+      }
+    ],
+    "contact": {
+      "name": "見本 担当",
+      "email": "info@example.com"
+    },
+    "issuedOn": "{{today:YMD}}"
+  }
+}

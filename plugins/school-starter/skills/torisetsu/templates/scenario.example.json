@@ -1,0 +1,100 @@
+{
+  "_note": "台本のひな形（架空の本の貸し出しアプリ: ログイン → 一覧 → 詳細の 3 枚と動画 1 本）。自分のアプリに合わせて、文言・パス・役を書き換えて使う。書き方は references/scenario.md",
+  "app": {
+    "name": "まちの図書室",
+    "allowConfirm": [],
+    "baseUrl": "http://localhost:3000/",
+    "practice": true
+  },
+  "roles": {
+    "customer": {
+      "viewport": "mobile",
+      "login": [
+        { "do": "goto", "path": "/login" },
+        { "do": "click", "target": { "role": "button", "name": "利用者としてログイン" } },
+        { "do": "waitFor", "path": "/items" }
+      ],
+      "nameRead": [
+        { "do": "goto", "path": "/mypage" },
+        { "do": "read", "target": { "css": "body" }, "var": "customerName", "pattern": "(利用者\\s*\\d+)", "_note": "画面に <main> が無いアプリもあるので、読む場所は body。pattern で名前の部分だけ取り出す" }
+      ]
+    },
+    "staff": {
+      "viewport": "desktop",
+      "login": [
+        { "do": "hrefFrom", "role": "customer", "path": "/mypage", "target": { "role": "link", "name": "スタッフ画面を開くリンク" } },
+        { "do": "click", "target": { "role": "button", "name": "スタッフ画面に入る" } },
+        { "do": "waitFor", "path": "/staff" }
+      ]
+    }
+  },
+  "hide": [{ "hrefStartsWith": "/staff/pair" }],
+  "forbid": {
+    "buttons": ["新規登録", "削除"],
+    "paths": ["/settings"]
+  },
+  "cuts": [
+    {
+      "slug": "01-list",
+      "role": "customer",
+      "title": "本の一覧",
+      "steps": [{ "do": "goto", "path": "/items" }],
+      "marks": [
+        { "n": 1, "target": { "placeholder": "書名で探す" }, "label": "書名の一部を入れると、本を絞り込めます。" },
+        { "n": 2, "target": { "role": "link", "name": "やさしい料理の本" }, "label": "本の名前を押すと、詳しい内容が開きます。" }
+      ],
+      "caption": "借りられる本が並びます。"
+    },
+    {
+      "slug": "02-detail",
+      "role": "customer",
+      "title": "本の詳細",
+      "steps": [
+        { "do": "goto", "path": "/items" },
+        { "do": "click", "target": { "role": "link", "name": "やさしい料理の本" } },
+        { "do": "waitFor", "path": "/items/" },
+        { "do": "read", "target": { "css": "body" }, "var": "itemNo", "pattern": "管理番号\\s*[:：]?\\s*([A-Z0-9-]+)" }
+      ],
+      "marks": [{ "target": { "role": "button", "name": "借りる" }, "label": "ここを押すと、この本を借りる手続きに進みます。" }]
+    },
+    {
+      "slug": "03-staff",
+      "role": "staff",
+      "title": "スタッフ画面",
+      "steps": [
+        { "do": "goto", "path": "/staff" },
+        { "do": "fill", "target": { "placeholder": "管理番号で探す" }, "value": "{{var.itemNo}}" },
+        { "do": "waitText", "text": "{{var.itemNo}}" }
+      ],
+      "marks": [
+        { "n": 1, "target": { "placeholder": "管理番号で探す" }, "label": "管理番号で本を探せます。" },
+        { "n": 2, "target": { "role": "row", "name": "{{var.itemNo}}", "exact": false }, "label": "見つかった本の貸し出しの状況が出ます。" }
+      ]
+    }
+  ],
+  "video": {
+    "slug": "reserve",
+    "role": "customer",
+    "fresh": true,
+    "maxSec": 45,
+    "voice": { "character": "四国めたん", "style": "ノーマル" },
+    "steps": [
+      { "say": "ログインの画面で、利用者としてログインを押します。", "do": "goto", "path": "/login" },
+      { "sleep": 0.8, "do": "click", "target": { "role": "button", "name": "利用者としてログイン" } },
+      { "say": "本の一覧から、読みたい本を選びます。", "do": "waitFor", "path": "/items" },
+      { "sleep": 1.0, "do": "click", "target": { "role": "link", "name": "やさしい料理の本" } },
+      { "say": "内容を確かめて、借りるを押します。", "do": "waitFor", "path": "/items/" }
+    ]
+  },
+  "guide": {
+    "title": "まちの図書室 動作確認ガイド",
+    "about": "こちらの資料は、まちの図書室で、利用者が本を探して詳細を確かめるまでの流れと、スタッフの貸し出しの状況の確かめ方を説明した資料です。",
+    "lead": ["本の探し方", "本の詳細の見方", "スタッフ画面での確かめ方"],
+    "chapters": [
+      { "title": "利用者の画面", "cuts": ["01-list", "02-detail"] },
+      { "title": "スタッフの画面", "lead": "ここで開いているのは、ご自身の利用者（{{var.customerName}}）と組になったスタッフ画面です。", "cuts": ["03-staff"] }
+    ],
+    "contact": {},
+    "issuedOn": "{{today:YMD}}"
+  }
+}

@@ -1,0 +1,245 @@
+@charset "UTF-8";
+/* Torisetsu の動作確認ガイドの見た目（build.mjs が output/guide.css に写す。1 ファイル版では <style> に入れる）。
+   ライトテーマ固定。暗い表示に合わせて色を切り替える指定は書かない。外から読み込むもの（フォント・画像）は無い。
+   枠と番号の赤（#E5484D）は、画像に描いた枠・番号と同じ色にそろえている */
+
+:root {
+  color-scheme: light only;
+  --green-600: #1f8f4e;
+  --green-700: #17703c;
+  --green-200: #bfe3cb;
+  --green-50: #eaf6ee;
+  --ink-900: #1c2a22;
+  --ink-600: #4a5a51;
+  --line: #dbe3de;
+  --page: #f5f7f6;
+  --card: #ffffff;
+  --mark: #e5484d;
+  --wrap: 880px;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink-900);
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+  line-break: strict;
+}
+
+img, video { max-width: 100%; height: auto; }
+
+/* ---- 表紙 ---- */
+.cover {
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+.cover-inner {
+  max-width: var(--wrap);
+  margin: 0 auto;
+  padding: 44px 20px 36px;
+}
+.cover-app {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--green-700);
+}
+.cover h1 {
+  margin: 0 0 18px;
+  font-size: 34px;
+  line-height: 1.4;
+  font-weight: 700;
+}
+.cover-about { margin: 0 0 16px; font-size: 16px; color: var(--ink-900); }
+.cover-lead {
+  margin: 0;
+  padding: 16px 20px;
+  list-style: none;
+  background: var(--green-50);
+  border: 1px solid var(--green-200);
+  border-radius: 10px;
+}
+.cover-lead li { margin: 4px 0; padding-left: 1.2em; position: relative; }
+.cover-lead li::before { content: "・"; position: absolute; left: 0; color: var(--green-700); }
+.cover-meta { margin: 16px 0 0; font-size: 15px; color: var(--ink-600); }
+
+/* ---- 目次 ---- */
+.toc {
+  margin: 28px 0 0;
+  padding: 18px 22px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.toc-title { margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--ink-600); }
+.toc ol { margin: 0; padding-left: 1.4em; }
+.toc a { color: var(--green-700); }
+
+.wrap {
+  max-width: var(--wrap);
+  margin: 0 auto;
+  padding: 0 20px 72px;
+}
+
+/* ---- 章 ---- */
+.chapter { margin-top: 48px; }
+.chapter > h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 8px;
+  padding-bottom: 10px;
+  font-size: 24px;
+  line-height: 1.5;
+  font-weight: 700;
+  border-bottom: 2px solid var(--green-200);
+}
+.chapter-num {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--green-600);
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 700;
+}
+.chapter-lead { margin: 12px 0 0; color: var(--ink-600); font-size: 16px; }
+
+/* ---- 1 画面（画像＋説明） ---- */
+.cut {
+  margin: 28px 0 0;
+  padding: 22px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.cut > h3 { margin: 0 0 14px; font-size: 20px; line-height: 1.5; font-weight: 700; }
+.shot { margin: 0; }
+.shot img {
+  display: block;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
+}
+.shot--phone img { width: 100%; max-width: 390px; }
+.shot--wide img { width: 100%; max-width: 960px; }
+.shot figcaption { margin: 10px 0 0; text-align: center; font-size: 15px; color: var(--ink-600); }
+
+.marks { margin: 18px 0 0; padding: 0; list-style: none; }
+.marks li {
+  position: relative;
+  margin: 10px 0 0;
+  padding-left: 44px;
+  min-height: 30px;
+  font-size: 16px;
+  line-height: 1.8;
+}
+.marks .mark-num {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--mark);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+.marks--plain li { padding-left: 0; min-height: 0; }
+
+/* ---- 文だけの項目（画面の外: メールなど。画像なし） ---- */
+.cut-text {
+  margin: 28px 0 0;
+  padding: 18px 22px;
+  background: var(--card);
+  border: 1px dashed var(--green-200);
+  border-radius: 10px;
+}
+.cut-tag { margin: 0 0 4px; font-size: 14px; font-weight: 700; color: var(--green-700); }
+.cut-text > h3 { margin: 0 0 8px; font-size: 20px; line-height: 1.5; font-weight: 700; }
+.cut-body { margin: 0; font-size: 16px; }
+
+/* ---- 動画 ---- */
+.movie {
+  margin: 24px 0 0;
+  padding: 22px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.movie video {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  border-radius: 8px;
+  background: #ffffff;
+}
+.movie p { margin: 10px 0 0; text-align: center; font-size: 15px; color: var(--ink-600); }
+
+/* ---- 締め ---- */
+.contact {
+  margin-top: 48px;
+  padding: 20px 22px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.contact h2 { margin: 0 0 6px; font-size: 20px; font-weight: 700; }
+.contact p { margin: 0; }
+.contact p + p, .contact ul + p { margin-top: 10px; }
+.contact-list { margin: 10px 0 0; padding: 0; list-style: none; }
+.contact-list li { margin: 4px 0 0; }
+.contact-key {
+  display: inline-block;
+  min-width: 4.5em;
+  margin-right: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-600);
+}
+.contact a { color: var(--green-700); }
+.contact-note { font-size: 15px; color: var(--ink-600); }
+
+.closing { margin: 40px 0 0; text-align: center; font-size: 16px; }
+
+.guide-footer {
+  margin-top: 40px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  font-size: 14px;
+  color: var(--ink-600);
+}
+.guide-footer p { margin: 2px 0; }
+
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  .cover-inner { padding: 32px 16px 26px; }
+  .cover h1 { font-size: 26px; }
+  .wrap { padding: 0 14px 56px; }
+  .chapter > h2 { font-size: 21px; }
+  .cut, .cut-text, .movie, .contact { padding: 16px; }
+}
+
+@media print {
+  body { background: #ffffff; font-size: 11pt; line-height: 1.6; }
+  .cut, .cut-text, .movie, .contact { break-inside: avoid; }
+}

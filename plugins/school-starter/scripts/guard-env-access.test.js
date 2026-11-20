@@ -15,7 +15,8 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert');
-const { detect, detectEnvDump } = require('./guard-env-access.js');
+const fs = require('node:fs');
+const { detect, detectEnvDump, isSecretFilePath } = require('./guard-env-access.js');
 
 const HOOK_PATH = path.join(__dirname, 'guard-env-access.js');
 
@@ -25,6 +26,14 @@ function runExit(command) {
     encoding: 'utf8',
   });
   return r.status;
+}
+
+// Read ツールの PreToolUse と同じ形の入力（tool_name: Read・tool_input.file_path）で Hook を動かす
+function runRead(filePath) {
+  return spawnSync(process.execPath, [HOOK_PATH], {
+    input: JSON.stringify({ tool_name: 'Read', tool_input: { file_path: filePath } }),
+    encoding: 'utf8',
+  });
 }
 
 // ブロックされるべき（.env 実ファイルの中身を読む）
@@ -163,4 +172,112 @@ test('exit code: 環境変数を丸ごと出すコマンドは 2・推奨の書�
   assert.strictEqual(runExit('printenv'), 2);
   assert.strictEqual(runExit('pgrep -fl node'), 2);
   assert.strictEqual(runExit('[ -n "${VAR+x}" ] && echo "設定あり" || echo "未設定"'), 0);
+});
+
+// --- Cloudflare Workers の .dev.vars（2026-11-20 追加） ---
+
+const DEV_VARS_BLOCK = [
+  ['cat .dev.vars', '基本'],
+  ['cat ./.dev.vars', '相対パス'],
+  ['cat .dev.vars.staging', '環境ごとの .dev.vars.<名前>'],
+  ['head -n 3 .dev.vars', 'head'],
+  ['grep SECRET .dev.vars', 'grep'],
+  ["sed -n '1p' .dev.vars", 'sed'],
+  ['source .dev.vars', 'source'],
+  ['node app.js < .dev.vars', '入力リダイレクト'],
+  ['npm run build && cat .dev.vars', 'チェーンの後半'],
+  ['cat .dev.vars.example .dev.vars', '見本と本物の混在は読み取り扱い'],
+  ['cat .dev.vars.local.example', '間に名前が挟まるものは .env.local.example と同じく秘密扱い'],
+];
+
+const DEV_VARS_PASS = [
+  ['cat .dev.vars.example', '見本は許可（.env.example と同じ）'],
+  ['cat .dev.vars.sample', 'sample も許可'],
+  ['cp .dev.vars.example .dev.vars', '見本からのコピー'],
+  ['touch .dev.vars', '作成は対象外'],
+  ['ls -a .dev.vars*', '一覧は中身を見ない'],
+  ["grep -n '.dev.vars' .gitignore", '.gitignore に入っているかの確認'],
+  ['git ls-files | grep .dev.vars', 'git に乗っていないかの確認'],
+  ['git check-ignore .dev.vars', '除外の確認'],
+  ['npx wrangler dev', 'wrangler dev（中で .dev.vars を読むがコマンドに出ない）'],
+  ['cat wrangler.toml', '設定ファイルは対象外'],
+];
+
+test('detect(): .dev.vars の中身を読むコマンドは止める', () => {
+  for (const [cmd, desc] of DEV_VARS_BLOCK) {
+    assert.strictEqual(detect(cmd), true, `BLOCK されるべき: ${desc} :: ${cmd}`);
+  }
+});
+
+test('detect(): .dev.vars の見本・作成・除外の確認は通す', () => {
+  for (const [cmd, desc] of DEV_VARS_PASS) {
+    assert.strictEqual(detect(cmd), false, `PASS されるべき: ${desc} :: ${cmd}`);
+  }
+});
+
+test('exit code: cat .dev.vars は 2・cat .dev.vars.example は 0', () => {
+  assert.strictEqual(runExit('cat .dev.vars'), 2);
+  assert.strictEqual(runExit('cat .dev.vars.example'), 0);
+});
+
+// --- Read ツール（matcher: Read・2026-11-20 追加） ---
+
+const READ_BLOCK = [
+  ['/Users/demo/app/.dev.vars', '.dev.vars'],
+  ['/Users/demo/app/.dev.vars.production', '.dev.vars.<名前>'],
+  ['C:\\Users\\demo\\app\\.dev.vars', 'Windows の区切り'],
+  ['/Users/demo/app/.env', '.env'],
+  ['/Users/demo/app/.env.local', '.env.local'],
+  ['.env.production', '相対の名前だけ'],
+  ['/Users/demo/app/.ENV.LOCAL', '大文字'],
+];
+
+const READ_PASS = [
+  ['/Users/demo/app/.dev.vars.example', '.dev.vars の見本'],
+  ['/Users/demo/app/.env.example', '.env の見本'],
+  ['/Users/demo/app/.env.template', 'template'],
+  ['/Users/demo/app/wrangler.toml', '設定ファイル'],
+  ['/Users/demo/app/.envrc', '.envrc は対象外'],
+  ['/Users/demo/app/.environment', '.environment は対象外'],
+  ['/Users/demo/app/config/app.env', '名前の頭が .env でないもの'],
+  ['/Users/demo/.dev.vars/notes.md', 'フォルダの名前が .dev.vars でも、開くファイルが別なら通す'],
+  ['/Users/demo/app/README.md', '無関係'],
+  ['', '空'],
+];
+
+test('isSecretFilePath(): Read で止めるファイル', () => {
+  for (const [p, desc] of READ_BLOCK) {
+    assert.strictEqual(isSecretFilePath(p), true, `BLOCK されるべき: ${desc} :: ${p}`);
+  }
+});
+
+test('isSecretFilePath(): Read で通すファイル', () => {
+  for (const [p, desc] of READ_PASS) {
+    assert.strictEqual(isSecretFilePath(p), false, `PASS されるべき: ${desc} :: ${p}`);
+  }
+  assert.strictEqual(isSecretFilePath(undefined), false);
+});
+
+test('exit code: Read で .dev.vars・.env.local は 2（理由に値を出さない）・見本と普通のファイルは 0 で入力をそのまま返す', () => {
+  const blocked = runRead('/Users/demo/app/.dev.vars');
+  assert.strictEqual(blocked.status, 2);
+  assert.match(blocked.stderr, /BLOCKED/);
+  assert.strictEqual(blocked.stdout, '');
+  assert.strictEqual(runRead('/Users/demo/app/.env.local').status, 2);
+  for (const p of ['/Users/demo/app/.dev.vars.example', '/Users/demo/app/src/index.ts']) {
+    const r = runRead(p);
+    assert.strictEqual(r.status, 0, p);
+    assert.strictEqual(JSON.parse(r.stdout).tool_input.file_path, p);
+  }
+});
+
+test('hooks.json: PreToolUse の matcher「Read」から guard-env-access.js を呼ぶ（Bash の分も残っている）', () => {
+  const hooks = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'hooks', 'hooks.json'), 'utf8')).hooks.PreToolUse;
+  const calls = (m) =>
+    hooks
+      .filter((h) => h.matcher.split('|').includes(m))
+      .flatMap((h) => h.hooks.map((x) => x.command))
+      .filter((c) => c.includes('${CLAUDE_PLUGIN_ROOT}/scripts/guard-env-access.js'));
+  assert.strictEqual(calls('Read').length, 1, 'Read の matcher から 1 回呼ぶ');
+  assert.strictEqual(calls('Bash').length, 1, 'Bash の matcher からも 1 回呼ぶ');
 });

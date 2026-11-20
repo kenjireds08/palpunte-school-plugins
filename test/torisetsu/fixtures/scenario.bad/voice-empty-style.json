@@ -1,0 +1,598 @@
+{
+  "_note": "負例: video.voice.style が空（gym.scenario.json から 1 か所だけ壊した）",
+  "app": {
+    "name": "パーソナルジム予約",
+    "allowConfirm": ["この内容で予約する"],
+    "baseUrl": "http://localhost:3000/",
+    "practice": true
+  },
+  "roles": {
+    "customer": {
+      "viewport": "mobile",
+      "login": [
+        {
+          "do": "goto",
+          "path": "/login",
+          "_note": "goto: ログイン画面"
+        },
+        {
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "お客さんとしてデモでログイン"
+          },
+          "_note": "click: デモボタン（「管理者としてデモでログイン」は forbid）"
+        },
+        {
+          "do": "waitFor",
+          "path": "/reserve/date",
+          "_note": "waitFor(path): /reserve/date を待つ"
+        }
+      ],
+      "nameRead": [
+        {
+          "do": "goto",
+          "path": "/mypage",
+          "_note": "goto: マイページ"
+        },
+        {
+          "do": "read",
+          "target": {
+            "css": "main"
+          },
+          "var": "customerName",
+          "pattern": "(デモ会員\\s*\\d+)",
+          "_note": "read(pattern): 表示名（デモ会員 017）→ customerName"
+        }
+      ]
+    },
+    "admin": {
+      "viewport": "desktop",
+      "login": [
+        {
+          "do": "hrefFrom",
+          "role": "customer",
+          "path": "/mypage",
+          "target": {
+            "role": "link",
+            "name": "管理画面（デモ）を開く合鍵リンク"
+          },
+          "_note": "hrefFrom: お客さんの /mypage で合鍵リンクが出るまで待ち（hide で隠れていても attached で待つ）href を取って admin で開く"
+        },
+        {
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "管理画面（デモ）に入る"
+          },
+          "_note": "click"
+        },
+        {
+          "do": "waitFor",
+          "path": "/admin",
+          "_note": "waitFor(path): /admin を待つ"
+        }
+      ]
+    }
+  },
+  "hide": [
+    {
+      "hrefStartsWith": "/auth/demo/pair",
+      "_note": "合鍵リンクをどの画面でも写さない"
+    }
+  ],
+  "forbid": {
+    "buttons": [
+      "新規会員登録",
+      "パスワードを忘れた方",
+      "管理者としてデモでログイン",
+      "来店済みにする",
+      "キャンセル",
+      "予約を追加"
+    ],
+    "paths": [
+      "/admin/holidays",
+      "/signup"
+    ]
+  },
+  "cuts": [
+    {
+      "slug": "01-date",
+      "role": "customer",
+      "title": "日付を選ぶ画面",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/reserve/date",
+          "_note": "goto"
+        },
+        {
+          "do": "clickFirst",
+          "target": {
+            "role": "button"
+          },
+          "enabled": true,
+          "nameMatches": "^\\d{1,2}$",
+          "nameGte": "{{today+2:D}}",
+          "var": "pickedDay",
+          "_note": "clickFirst: 2 日以上先の押せる最初の日付（ボタン名が日の数字だけ、は要実測）"
+        },
+        {
+          "do": "waitText",
+          "text": "を選択中",
+          "_note": "waitText:「〇月〇日を選択中」"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "role": "button",
+            "name": "{{var.pickedDay}}"
+          },
+          "label": "来店したい日を押します。押せない日は選べません。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "button",
+            "name": "コース・時間を選ぶ"
+          },
+          "label": "日を選んだら、ここを押してコースと時間を選びます。"
+        }
+      ],
+      "caption": "カレンダーから来店したい日を選びます。"
+    },
+    {
+      "slug": "02-time",
+      "role": "customer",
+      "title": "コースと時間を選ぶ画面",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/reserve/date",
+          "_note": "goto"
+        },
+        {
+          "do": "clickFirst",
+          "target": {
+            "role": "button"
+          },
+          "enabled": true,
+          "nameMatches": "^\\d{1,2}$",
+          "nameGte": "{{today+2:D}}",
+          "_note": "clickFirst: 日付"
+        },
+        {
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "コース・時間を選ぶ"
+          },
+          "_note": "click"
+        },
+        {
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "FOCUS 60",
+            "exact": false
+          },
+          "_note": "click: コース「FOCUS 60」（ボタン名に料金などが続く場合に備えて部分一致）"
+        },
+        {
+          "do": "clickFirst",
+          "target": {
+            "role": "button"
+          },
+          "enabled": true,
+          "nameMatches": "^\\d{1,2}:\\d{2}",
+          "var": "pickedTime",
+          "_note": "clickFirst: 押せる最初の時刻"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "role": "button",
+            "name": "FOCUS 60",
+            "exact": false
+          },
+          "label": "受けたいコースを押します。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "button",
+            "name": "{{var.pickedTime}}",
+            "exact": false
+          },
+          "label": "空いている時間を押します。"
+        },
+        {
+          "n": 3,
+          "target": {
+            "role": "button",
+            "name": "この内容で予約する"
+          },
+          "label": "内容を確かめて、ここを押すと予約できます。"
+        }
+      ]
+    },
+    {
+      "slug": "03-complete",
+      "role": "customer",
+      "title": "予約完了の画面",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/reserve/date",
+          "_note": "goto"
+        },
+        {
+          "do": "clickFirst",
+          "target": {
+            "role": "button"
+          },
+          "enabled": true,
+          "nameMatches": "^\\d{1,2}$",
+          "nameGte": "{{today+2:D}}",
+          "retryOnText": "同じ日のご予約は",
+          "_note": "clickFirst(retryOnText):「同じ日のご予約は1件まで」が出たら最初からやり直して次の日"
+        },
+        {
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "コース・時間を選ぶ"
+          },
+          "_note": "click"
+        },
+        {
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "FOCUS 60",
+            "exact": false
+          },
+          "_note": "click"
+        },
+        {
+          "do": "clickFirst",
+          "target": {
+            "role": "button"
+          },
+          "enabled": true,
+          "nameMatches": "^\\d{1,2}:\\d{2}",
+          "_note": "clickFirst: 時刻"
+        },
+        {
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "この内容で予約する"
+          },
+          "_note": "click: 予約する（書き込み。practice の宣言とデモ会員だけ）"
+        },
+        {
+          "do": "waitFor",
+          "path": "/reserve/complete",
+          "_note": "waitFor(path)"
+        },
+        {
+          "do": "read",
+          "target": {
+            "css": "main"
+          },
+          "var": "reservationCode",
+          "pattern": "予約番号\\s*[:：]?\\s*([A-Za-z0-9-]+)",
+          "_note": "read(pattern): 予約番号"
+        },
+        {
+          "do": "read",
+          "target": {
+            "css": "main"
+          },
+          "var": "reservationDate",
+          "pattern": "(\\d{1,2}\\s*月\\s*\\d{1,2}\\s*日)",
+          "format": "ymd",
+          "_note": "read(pattern, ymd): 日付 → YYYY-MM-DD（依頼文版 prompt-3 の session.json と同じ形）"
+        }
+      ],
+      "marks": [
+        {
+          "target": {
+            "text": "予約番号",
+            "exact": false,
+            "first": true
+          },
+          "label": "日時・コース・予約番号が出ます。予約番号は問い合わせのときに使います。"
+        }
+      ]
+    },
+    {
+      "slug": "04-history",
+      "role": "customer",
+      "title": "予約履歴の画面",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/reserve/history",
+          "_note": "goto"
+        },
+        {
+          "do": "waitText",
+          "text": "FOCUS 60",
+          "_note": "waitText"
+        }
+      ],
+      "marks": [
+        {
+          "target": {
+            "text": "FOCUS 60",
+            "exact": false,
+            "first": true
+          },
+          "label": "いま作った予約が一覧に並びます。"
+        }
+      ]
+    },
+    {
+      "slug": "05-reservations",
+      "role": "admin",
+      "title": "管理画面の予約一覧",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/admin",
+          "_note": "goto"
+        },
+        {
+          "do": "fill",
+          "target": {
+            "placeholder": "氏名・電話番号・予約番号で検索"
+          },
+          "value": "{{var.reservationCode}}",
+          "_note": "fill: 検索欄に予約番号"
+        },
+        {
+          "do": "waitText",
+          "text": "{{var.customerName}}",
+          "_note": "waitText: 自分の予約の行"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "placeholder": "氏名・電話番号・予約番号で検索"
+          },
+          "label": "氏名・電話番号・予約番号で予約を探せます。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "text": "{{var.customerName}} 様",
+            "exact": false,
+            "first": true
+          },
+          "label": "見つかった予約が並びます。押すと詳しい内容が開きます。"
+        }
+      ]
+    },
+    {
+      "slug": "06-detail",
+      "role": "admin",
+      "title": "予約の詳細",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/admin",
+          "_note": "goto"
+        },
+        {
+          "do": "fill",
+          "target": {
+            "placeholder": "氏名・電話番号・予約番号で検索"
+          },
+          "value": "{{var.reservationCode}}",
+          "_note": "fill"
+        },
+        {
+          "do": "click",
+          "target": {
+            "text": "{{var.customerName}} 様",
+            "exact": false,
+            "first": true
+          },
+          "_note": "click: 自分の予約の行"
+        },
+        {
+          "do": "waitFor",
+          "path": "/admin/reservations/",
+          "_note": "waitFor(path)"
+        },
+        {
+          "do": "scrollTo",
+          "target": {
+            "role": "button",
+            "name": "来店済みにする",
+            "exact": false
+          },
+          "_note": "scrollTo: 操作のボタンが見える位置へ（押さない）"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "text": "{{var.reservationCode}}",
+            "exact": false,
+            "first": true
+          },
+          "label": "予約の日時・コース・お客さまの名前を確かめられます。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "button",
+            "name": "来店済みにする",
+            "exact": false
+          },
+          "label": "来店したときなどに、ここのボタンで予約の状態を変えます（このガイドでは押しません）。"
+        }
+      ]
+    },
+    {
+      "slug": "07-customers",
+      "role": "admin",
+      "title": "顧客リスト",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/admin/customers",
+          "_note": "goto"
+        },
+        {
+          "do": "waitText",
+          "text": "{{var.customerName}}",
+          "_note": "waitText"
+        }
+      ],
+      "marks": [
+        {
+          "target": {
+            "text": "{{var.customerName}}",
+            "exact": false,
+            "first": true
+          },
+          "label": "予約したお客さまが一覧に並びます。"
+        }
+      ]
+    }
+  ],
+  "video": {
+    "slug": "reserve",
+    "role": "customer",
+    "fresh": true,
+    "maxSec": 45,
+    "voice": {
+      "character": "ずんだもん",
+      "style": " "
+    },
+    "steps": [
+      {
+        "say": "ログインの画面で、お客さんとしてデモでログインを押します。",
+        "do": "goto",
+        "path": "/login",
+        "_note": "goto: ログインを撮る（fresh=別会員）"
+      },
+      {
+        "sleep": 0.8,
+        "do": "click",
+        "target": {
+          "role": "button",
+          "name": "お客さんとしてデモでログイン"
+        },
+        "_note": "click"
+      },
+      {
+        "say": "カレンダーから来店したい日を選んで、コース・時間を選ぶを押します。",
+        "do": "waitFor",
+        "path": "/reserve/date",
+        "_note": "waitFor(path)"
+      },
+      {
+        "sleep": 1,
+        "do": "clickFirst",
+        "target": {
+          "role": "button"
+        },
+        "enabled": true,
+        "nameMatches": "^\\d{1,2}$",
+        "nameGte": "{{today+3:D}}",
+        "retryOnText": "同じ日のご予約は",
+        "_note": "clickFirst: 今日から 3 日後以降（STEP 2 と別の日）"
+      },
+      {
+        "sleep": 1,
+        "do": "click",
+        "target": {
+          "role": "button",
+          "name": "コース・時間を選ぶ"
+        },
+        "_note": "click"
+      },
+      {
+        "say": "コースと、空いている時間を選びます。",
+        "do": "click",
+        "target": {
+          "role": "button",
+          "name": "FOCUS 60",
+          "exact": false
+        },
+        "_note": "click"
+      },
+      {
+        "sleep": 1,
+        "do": "clickFirst",
+        "target": {
+          "role": "button"
+        },
+        "enabled": true,
+        "nameMatches": "^\\d{1,2}:\\d{2}",
+        "_note": "clickFirst: 時刻"
+      },
+      {
+        "say": "内容を確かめて、この内容で予約するを押します。",
+        "_note": "操作なし（原稿だけ）"
+      },
+      {
+        "sleep": 1,
+        "do": "click",
+        "target": {
+          "role": "button",
+          "name": "この内容で予約する"
+        },
+        "_note": "click"
+      },
+      {
+        "say": "予約が完了しました。予約番号が表示されます。",
+        "do": "waitFor",
+        "path": "/reserve/complete",
+        "_note": "waitFor(path)"
+      }
+    ]
+  },
+  "guide": {
+    "title": "パーソナルジム予約 予約アプリ 動作確認ガイド",
+    "lead": [
+      "お客さんが予約するまでの流れ",
+      "管理画面で予約を確かめる方法",
+      "画面のどこを押せばよいか"
+    ],
+    "chapters": [
+      {
+        "title": "お客さんの予約のしかた",
+        "cuts": [
+          "01-date",
+          "02-time",
+          "03-complete",
+          "04-history"
+        ]
+      },
+      {
+        "title": "管理画面で予約を確かめる",
+        "lead": "ここで開いているのは、ご自身の予約（{{var.customerName}}）です。",
+        "cuts": [
+          "05-reservations",
+          "06-detail",
+          "07-customers"
+        ]
+      }
+    ],
+    "contact": "ここに連絡先を書きます",
+    "issuedOn": "{{today:YMD}}"
+  }
+}

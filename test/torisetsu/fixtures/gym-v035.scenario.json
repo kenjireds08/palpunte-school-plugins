@@ -1,0 +1,821 @@
+{
+  "app": {
+    "name": "Chi-ken Personal Gym",
+    "baseUrl": "https://personal-gym-reservation.vercel.app/",
+    "practice": true,
+    "press": "main",
+    "allowConfirm": [
+      "この内容で予約する"
+    ]
+  },
+  "roles": {
+    "guest": {
+      "viewport": "desktop",
+      "state": false,
+      "login": [
+        {
+          "do": "goto",
+          "path": "/"
+        }
+      ]
+    },
+    "customer": {
+      "viewport": "desktop",
+      "login": [
+        {
+          "do": "goto",
+          "path": "/login"
+        },
+        {
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "お客さんとしてデモでログイン"
+          }
+        },
+        {
+          "do": "waitFor",
+          "path": "/reserve/date"
+        }
+      ]
+    },
+    "admin": {
+      "viewport": "desktop",
+      "login": [
+        {
+          "do": "goto",
+          "path": "/login"
+        },
+        {
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "管理者としてデモでログイン"
+          }
+        },
+        {
+          "do": "waitFor",
+          "path": "/admin"
+        }
+      ]
+    }
+  },
+  "forbid": {
+    "buttons": [
+      "キャンセル",
+      "削除",
+      "ログアウト",
+      "登録する",
+      "更新",
+      "祝日は休業にしています"
+    ],
+    "paths": [
+      "/admin/reservations/new"
+    ],
+    "viewOnly": [
+      "/admin/holidays"
+    ]
+  },
+  "cuts": [
+    {
+      "slug": "01-top",
+      "role": "guest",
+      "title": "トップ画面",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "role": "link",
+            "name": "予約する",
+            "first": true
+          },
+          "label": "ここを押すと、予約に進みます。ログインしていなければ、ログインの画面が開きます。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "link",
+            "name": "ログイン"
+          },
+          "label": "会員の方は、ここからログインできます。"
+        }
+      ],
+      "caption": "ジムの紹介とコースが並ぶ、最初の画面です。"
+    },
+    {
+      "slug": "02-login",
+      "role": "guest",
+      "title": "ログイン画面",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/login"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "label": "メールアドレス"
+          },
+          "label": "登録したメールアドレスとパスワードを入れて、ログインします。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "button",
+            "name": "お客さんとしてデモでログイン"
+          },
+          "label": "動作確認では、ここを押すとデモのお客さんとしてすぐに入れます。"
+        },
+        {
+          "n": 3,
+          "target": {
+            "role": "link",
+            "name": "新規会員登録"
+          },
+          "label": "はじめての方は、ここから会員登録に進みます。"
+        }
+      ]
+    },
+    {
+      "slug": "03-register",
+      "role": "guest",
+      "title": "新規会員登録の画面",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/register"
+        },
+        {
+          "do": "fill",
+          "target": {
+            "label": "メールアドレス"
+          },
+          "value": "sample@example.com"
+        },
+        {
+          "do": "fill",
+          "target": {
+            "label": "パスワード"
+          },
+          "value": "Sample-0000"
+        },
+        {
+          "do": "fill",
+          "target": {
+            "label": "お名前"
+          },
+          "value": "見本 太郎"
+        },
+        {
+          "do": "fill",
+          "target": {
+            "label": "電話番号"
+          },
+          "value": "090-0000-0000"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "label": "メールアドレス"
+          },
+          "label": "ログインに使うメールアドレスとパスワードを入れます。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "combobox",
+            "name": "生まれ年"
+          },
+          "label": "生年月日を、年・月・日の順に選びます。"
+        },
+        {
+          "n": 3,
+          "target": {
+            "role": "checkbox",
+            "name": "利用規約とプライバシーポリシーに同意する"
+          },
+          "label": "利用規約とプライバシーポリシーを読んで、同意の印を付けます。"
+        },
+        {
+          "n": 4,
+          "target": {
+            "role": "button",
+            "name": "登録する"
+          },
+          "label": "ここを押すと登録が終わり、日付を選ぶカレンダーが出ます（この資料では押していません）。"
+        }
+      ],
+      "caption": "見本の値を入れた状態です。"
+    },
+    {
+      "slug": "04-date",
+      "role": "customer",
+      "title": "日付を選ぶ画面",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/reserve/date"
+        },
+        {
+          "do": "clickFirst",
+          "target": {
+            "role": "button"
+          },
+          "enabled": true,
+          "nameMatches": "^\\d{1,2}$",
+          "nameGte": "{{today+2:D}}",
+          "var": "pickedDay"
+        },
+        {
+          "do": "waitFor",
+          "target": {
+            "role": "button",
+            "name": "コース・時間を選ぶ"
+          }
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "role": "button",
+            "name": "{{var.pickedDay}}"
+          },
+          "label": "予約したい日を押して選びます。休みの日や受付の終わった日は押せません。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "button",
+            "name": "コース・時間を選ぶ"
+          },
+          "label": "日を選んだら、ここを押してコースと時間を選ぶ画面に進みます。"
+        }
+      ],
+      "caption": "ログインや会員登録が終わると、このカレンダーが出ます。"
+    },
+    {
+      "slug": "05-time",
+      "role": "customer",
+      "title": "コース・時間を選ぶ画面",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/reserve/date"
+        },
+        {
+          "do": "clickFirst",
+          "target": {
+            "role": "button"
+          },
+          "enabled": true,
+          "nameMatches": "^\\d{1,2}$",
+          "nameGte": "{{today+2:D}}"
+        },
+        {
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "コース・時間を選ぶ"
+          }
+        },
+        {
+          "do": "waitFor",
+          "target": {
+            "role": "heading",
+            "name": "コースを選ぶ"
+          }
+        },
+        {
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "FOCUS 60",
+            "exact": false
+          }
+        },
+        {
+          "do": "clickFirst",
+          "target": {
+            "role": "button"
+          },
+          "enabled": true,
+          "nameMatches": "^\\d{1,2}:\\d{2}$",
+          "var": "pickedTime"
+        },
+        {
+          "do": "waitFor",
+          "target": {
+            "role": "heading",
+            "name": "ご予約者"
+          }
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "role": "button",
+            "name": "FOCUS 60",
+            "exact": false
+          },
+          "label": "コースを押して選びます。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "button",
+            "name": "{{var.pickedTime}}"
+          },
+          "label": "空いている時間を押して選びます。"
+        },
+        {
+          "n": 3,
+          "target": {
+            "role": "button",
+            "name": "この内容で予約する"
+          },
+          "label": "内容を確かめて、ここを押すと予約が確定します。"
+        }
+      ]
+    },
+    {
+      "slug": "06-history",
+      "role": "customer",
+      "title": "予約したあとの予約履歴",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/reserve/date"
+        },
+        {
+          "do": "clickFirst",
+          "target": {
+            "role": "button"
+          },
+          "enabled": true,
+          "nameMatches": "^\\d{1,2}$",
+          "nameGte": "{{today+2:D}}"
+        },
+        {
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "コース・時間を選ぶ"
+          }
+        },
+        {
+          "do": "waitFor",
+          "target": {
+            "role": "heading",
+            "name": "コースを選ぶ"
+          }
+        },
+        {
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "FOCUS 60",
+            "exact": false
+          }
+        },
+        {
+          "do": "clickFirst",
+          "target": {
+            "role": "button"
+          },
+          "enabled": true,
+          "nameMatches": "^\\d{1,2}:\\d{2}$"
+        },
+        {
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "この内容で予約する"
+          }
+        },
+        {
+          "do": "goto",
+          "path": "/reserve/history"
+        },
+        {
+          "do": "waitFor",
+          "target": {
+            "text": "FOCUS 60",
+            "exact": false,
+            "first": true
+          }
+        }
+      ],
+      "marks": [
+        {
+          "target": {
+            "text": "FOCUS 60",
+            "exact": false,
+            "first": true
+          },
+          "label": "予約した日時とコースが、予約履歴に並びます。"
+        }
+      ],
+      "caption": "下のメニューの「予約履歴」から、いつでも予約を確かめられます。"
+    },
+    {
+      "slug": "07-admin-list",
+      "role": "admin",
+      "title": "管理画面の予約一覧",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/admin"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "placeholder": "氏名・電話番号・予約番号で検索"
+          },
+          "label": "お名前・電話番号・予約番号で予約を探せます。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "link",
+            "name": "予約済み",
+            "exact": false,
+            "first": true
+          },
+          "label": "予約を押すと、詳しい内容が開きます。"
+        }
+      ],
+      "caption": "これからの予約が、日付ごとに並びます。"
+    },
+    {
+      "slug": "08-admin-detail",
+      "role": "admin",
+      "title": "予約の詳細",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/admin"
+        },
+        {
+          "do": "clickFirst",
+          "target": {
+            "role": "link"
+          },
+          "nameMatches": "予約済み$"
+        },
+        {
+          "do": "waitFor",
+          "target": {
+            "role": "heading",
+            "name": "予約詳細"
+          }
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "role": "heading",
+            "name": "予約詳細"
+          },
+          "label": "予約番号・日時・コース・料金を確かめられます。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "heading",
+            "name": "顧客"
+          },
+          "label": "予約したお客さんのお名前と連絡先が出ます。"
+        }
+      ]
+    },
+    {
+      "slug": "09-admin-customers",
+      "role": "admin",
+      "title": "顧客リスト",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/admin/customers"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "placeholder": "氏名・電話番号で検索"
+          },
+          "label": "お名前や電話番号で、お客さんを探せます。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "link",
+            "name": "デモ会員",
+            "exact": false,
+            "first": true
+          },
+          "label": "お名前を押すと、お客さんの詳細が開きます。"
+        }
+      ]
+    },
+    {
+      "slug": "10-admin-customer",
+      "role": "admin",
+      "title": "顧客の詳細とメモ",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/admin/customers"
+        },
+        {
+          "do": "clickFirst",
+          "target": {
+            "role": "link"
+          },
+          "nameMatches": "^デモ会員\\d+$"
+        },
+        {
+          "do": "waitFor",
+          "target": {
+            "role": "heading",
+            "name": "登録情報"
+          }
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "role": "heading",
+            "name": "登録情報"
+          },
+          "label": "電話番号・メールアドレス・登録日などを確かめられます。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "heading",
+            "name": "メモ"
+          },
+          "label": "お客さんごとのメモがここに出ます。メモはこの欄から追加します（この資料では追加していません）。"
+        }
+      ],
+      "caption": "デモの管理者は見るだけのため、この画面ではメモを追加するボタンは出ていません。"
+    },
+    {
+      "slug": "11-admin-holidays",
+      "role": "admin",
+      "title": "休日設定",
+      "steps": [
+        {
+          "do": "goto",
+          "path": "/admin/holidays"
+        }
+      ],
+      "marks": [
+        {
+          "n": 1,
+          "target": {
+            "role": "button",
+            "name": "月"
+          },
+          "label": "曜日を押すと、毎週の定休日と営業日が切り替わります（この資料では押していません）。"
+        },
+        {
+          "n": 2,
+          "target": {
+            "role": "heading",
+            "name": "臨時休業・例外営業"
+          },
+          "label": "カレンダーの日を押すと、その日だけ臨時休業にできます（この資料では押していません）。"
+        }
+      ],
+      "caption": "休みにした日は、お客さんのカレンダーで選べなくなります。"
+    }
+  ],
+  "videos": [
+    {
+      "id": "customer",
+      "chapter": 1,
+      "title": "お客さんの予約の流れ",
+      "role": "customer",
+      "maxSec": 50,
+      "voice": {
+        "character": "冥鳴ひまり",
+        "style": "ノーマル"
+      },
+      "steps": [
+        {
+          "sleep": 0.3,
+          "do": "goto",
+          "path": "/"
+        },
+        {
+          "say": "トップの画面の予約するから、ログインの画面に進みます。",
+          "do": "click",
+          "target": {
+            "role": "link",
+            "name": "予約する",
+            "first": true
+          }
+        },
+        {
+          "say": "デモでログインすると、日付のカレンダーが出ます。",
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "お客さんとしてデモでログイン"
+          }
+        },
+        {
+          "say": "日付を押して、コースと時間を選ぶ画面に進みます。",
+          "do": "clickFirst",
+          "target": {
+            "role": "button"
+          },
+          "enabled": true,
+          "nameMatches": "^\\d{1,2}$",
+          "nameGte": "{{today+2:D}}"
+        },
+        {
+          "sleep": 1.0,
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "コース・時間を選ぶ"
+          }
+        },
+        {
+          "say": "コースと時間を押して選びます。",
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "FOCUS 60",
+            "exact": false
+          }
+        },
+        {
+          "sleep": 1.0,
+          "do": "clickFirst",
+          "target": {
+            "role": "button"
+          },
+          "enabled": true,
+          "nameMatches": "^\\d{1,2}:\\d{2}$"
+        },
+        {
+          "say": "この内容で予約するを押すと、予約が確定します。",
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "この内容で予約する"
+          }
+        },
+        {
+          "sleep": 1.0,
+          "do": "goto",
+          "path": "/reserve/history"
+        },
+        {
+          "sleep": 1.0,
+          "do": "point",
+          "target": {
+            "text": "FOCUS 60",
+            "exact": false,
+            "first": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "admin",
+      "chapter": 2,
+      "title": "管理画面の見方",
+      "role": "admin",
+      "maxSec": 40,
+      "voice": {
+        "character": "冥鳴ひまり",
+        "style": "ノーマル"
+      },
+      "steps": [
+        {
+          "sleep": 0.3,
+          "do": "goto",
+          "path": "/login"
+        },
+        {
+          "say": "管理者としてデモでログインすると、予約一覧が開きます。",
+          "do": "click",
+          "target": {
+            "role": "button",
+            "name": "管理者としてデモでログイン"
+          }
+        },
+        {
+          "sleep": 1.0,
+          "do": "point",
+          "target": {
+            "placeholder": "氏名・電話番号・予約番号で検索"
+          }
+        },
+        {
+          "say": "予約を押すと、予約の詳しい内容が開きます。",
+          "do": "clickFirst",
+          "target": {
+            "role": "link"
+          },
+          "nameMatches": "予約済み$"
+        },
+        {
+          "say": "顧客リストから、お客さんの詳細を開けます。",
+          "do": "click",
+          "target": {
+            "role": "link",
+            "name": "顧客リスト"
+          }
+        },
+        {
+          "sleep": 1.0,
+          "do": "clickFirst",
+          "target": {
+            "role": "link"
+          },
+          "nameMatches": "^デモ会員\\d+$"
+        },
+        {
+          "say": "詳細の画面では、登録情報とメモを確かめられます。",
+          "do": "point",
+          "target": {
+            "role": "heading",
+            "name": "メモ"
+          }
+        },
+        {
+          "say": "休日設定では、定休日の曜日と臨時休業の日を設定できます。",
+          "do": "click",
+          "target": {
+            "role": "link",
+            "name": "休日設定"
+          }
+        },
+        {
+          "sleep": 1.0,
+          "do": "point",
+          "target": {
+            "role": "button",
+            "name": "月"
+          }
+        }
+      ]
+    }
+  ],
+  "guide": {
+    "title": "Chi-ken Personal Gym 動作確認ガイド",
+    "about": "こちらの資料は、Chi-ken Personal Gym で、お客さんがログインか会員登録をして、日付・コース・時間を選んで予約し、予約の履歴を確かめるまでの流れと、管理者の予約一覧・顧客管理・休日設定の見方を説明した資料です。",
+    "lead": [
+      "お客さんの予約の流れ",
+      "管理画面での予約と顧客の確かめ方",
+      "休日の設定"
+    ],
+    "chapters": [
+      {
+        "title": "お客さんの画面",
+        "cuts": [
+          "01-top",
+          "02-login",
+          "03-register",
+          "04-date",
+          "05-time",
+          "06-history"
+        ]
+      },
+      {
+        "title": "管理画面",
+        "cuts": [
+          "07-admin-list",
+          "08-admin-detail",
+          "09-admin-customers",
+          "10-admin-customer",
+          "11-admin-holidays"
+        ]
+      }
+    ],
+    "contact": {},
+    "issuedOn": "{{today:YMD}}"
+  }
+}
