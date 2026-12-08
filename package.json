@@ -10,7 +10,8 @@
     "test:comp-to-lp": "node --test test/comp-to-lp/gen.test.js test/comp-to-lp/gen-safety.test.js test/comp-to-lp/deps.test.js test/comp-to-lp/mask.test.js test/comp-to-lp/tools.test.js test/comp-to-lp/build-tools.test.js",
     "test:showcase-video": "node --test test/showcase-video/scripts.test.mjs",
     "test:torisetsu": "node --test test/torisetsu/*.test.js",
-    "test": "npm run test:hooks && npm run test:comp-to-lp && npm run test:showcase-video && npm run test:torisetsu",
+    "test:pre-delivery-check": "node --test test/pre-delivery-check/*.test.js",
+    "test": "npm run test:hooks && npm run test:pre-delivery-check && npm run test:comp-to-lp && npm run test:showcase-video && npm run test:torisetsu",
     "build:tools": "bash scripts/build-tools-zip.sh"
   }
 }

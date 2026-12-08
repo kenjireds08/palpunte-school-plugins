@@ -143,3 +143,36 @@ test('Hook: /clear のときは版ずれの知らせを出さない（起動時�
     assert.doesNotMatch(runWithConfig({ source: 'clear', cwd: '/Users/taro/app' }, dir), /setup をもう一度/);
   });
 });
+
+// --- v1.34.0: 比べる先は「プラグインの版」と SETUP_VERSION の低いほう ---
+// 3つ目の引数は渡さない（配っている SETUP_VERSION そのものを確かめる）
+const { SETUP_VERSION } = require('./session-tips.js');
+
+test('SETUP_VERSION: setup が要る最後の版は 1.34.0', () => {
+  assert.strictEqual(SETUP_VERSION, '1.34.0');
+});
+
+test('versionNotice(): プラグイン 1.34.0・保存 1.33.0 → 知らせる', () => {
+  withConfigDir('1.33.0', (dir) => {
+    const n = versionNotice(dir, '1.34.0');
+    assert.match(n, /1\.34\.0 に更新されています/);
+    assert.match(n, /1\.33\.0 のまま/);
+    assert.match(n, /\/school-starter:setup をもう一度/);
+  });
+});
+
+test('versionNotice(): プラグイン 1.34.0・保存 1.34.0 → 知らせない', () => {
+  withConfigDir('1.34.0', (dir) => assert.strictEqual(versionNotice(dir, '1.34.0'), null));
+});
+
+test('versionNotice(): プラグイン 1.35.0・保存 1.34.0 → 知らせない（setup が要らない版は update だけで届く）', () => {
+  withConfigDir('1.34.0', (dir) => assert.strictEqual(versionNotice(dir, '1.35.0'), null));
+});
+
+test('versionNotice(): プラグイン 1.35.0 でも、保存が SETUP_VERSION より古ければ知らせる', () => {
+  withConfigDir('1.33.0', (dir) => assert.match(versionNotice(dir, '1.35.0'), /1\.35\.0 に更新されています[\s\S]*1\.33\.0 のまま/));
+});
+
+test('versionNotice(): SETUP_VERSION が読めない形なら知らせない', () => {
+  withConfigDir('1.33.0', (dir) => assert.strictEqual(versionNotice(dir, '1.34.0', 'いつか'), null));
+});

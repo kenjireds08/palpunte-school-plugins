@@ -13,6 +13,9 @@
  *      そこに仕込まれた CLAUDE.md / AGENTS.md の指示に従ってしまう攻撃がある）
  *     出典: https://www.bleepingcomputer.com/news/security/ai-coding-agents-hijacked-using-agentsmd-file-in-downloads-folder/
  *
+ *   - 起動したとき（startup）だけ、setup で配った版が古ければ「setup をもう一度」を末尾に足す（v1.33.0〜）。
+ *     比べる先はプラグインの版と SETUP_VERSION（setup が要る最後の版）の低いほう（v1.34.0〜）
+ *
  * 参考: https://code.claude.com/docs/ja/hooks#sessionstart
  */
 
@@ -43,9 +46,9 @@ const TIPS = [
   // 火曜
   '大きな依頼（◯◯アプリ作って・3 ファイル以上の変更）を受けたら、いきなり実装せず /feature-dev か Plan Mode を提案する。',
   // 水曜
-  'コードを書き終えたら review スキルで 2 段階レビュー（feature-dev:code-reviewer 内部レビュー → Claude の中から Codex の公式プラグインで第三者レビュー・最大3往復。残った指摘はユーザーに見せて区切る）。',
+  'コードを書き終えたら review スキルで点検する（Claude の中から Codex の公式プラグインで第三者の点検・最大3往復。残った指摘はユーザーに見せて区切る。Codex が使えないときは feature-dev:code-reviewer で代わりに点検し、つなぎ方を1回だけ案内する）。',
   // 木曜
-  '納品前は 3 段階レビュー必須: ① @agent-security-auditor で OWASP 観点 → ② review スキル → ③ Claude の中から Codex で独立レビュー（最大3往復）。',
+  '納品前は 3 段階レビュー必須: ① @agent-security-auditor で OWASP 観点 → ② feature-dev:code-reviewer で内部レビュー → ③ review スキルで Claude の中から Codex に点検を頼む（最大3往復）。',
   // 金曜
   'データを読む・書く処理を足したら「本人以外のデータが見えないか」を必ず確かめる（Cloudflare の D1 は Worker のコードでログイン中の本人を確かめる／2期生の道の Supabase は全テーブルで RLS を有効にする）。案件の公開先に合わせて見る。',
   // 土曜
@@ -56,6 +59,12 @@ const TIPS = [
 // /plugin update でプラグイン本体だけ新しくなり、/school-starter:setup を流し直していない人は、
 // ~/.claude/ に配ったルールやひな形（references/）が古いまま。setup が書く
 // ~/.claude/.school-starter-version とプラグインの版を比べ、古ければ setup をもう一度と知らせる。
+//
+// v1.34.0〜: 比べる先は「プラグインの版」と「setup が要る最後の版（SETUP_VERSION）」の低いほう。
+// skills・scripts・commands だけを直した版は /plugin update だけで届くので、setup をもう一度とは言わない。
+// references/（setup が ~/.claude/ に配る物）を直した版を出すときは、SETUP_VERSION をその版に上げる。
+//   例: プラグイン 1.34.0・保存 1.33.0 → 知らせる／プラグイン 1.35.0（SETUP_VERSION 1.34.0）・保存 1.34.0 → 知らせない
+const SETUP_VERSION = '1.34.0';
 
 // "1.32.0" と "1.33.0" を比べる（a が古ければ負・同じなら 0・新しければ正）。読めない版は null
 function compareVersions(a, b) {
@@ -87,8 +96,9 @@ function pluginVersion() {
   }
 }
 
-// setup で配った版が古ければ知らせの文を返す。setup を一度も流していない・読めないときは null
-function versionNotice(dir, current) {
+// setup で配った版が「プラグインの版と SETUP_VERSION の低いほう」より古ければ知らせの文を返す。
+// setup を一度も流していない・読めないときは null
+function versionNotice(dir, current, setupVersion = SETUP_VERSION) {
   const fs = require('fs');
   const path = require('path');
   if (!current) return null;
@@ -98,7 +108,11 @@ function versionNotice(dir, current) {
   } catch (_e) {
     return null;
   }
-  const cmp = compareVersions(installed, current);
+  // 比べる先＝プラグインの版と SETUP_VERSION の低いほう（どちらかが読めなければ知らせない）
+  const order = compareVersions(current, setupVersion);
+  if (order === null) return null;
+  const needed = order <= 0 ? current : setupVersion;
+  const cmp = compareVersions(installed, needed);
   if (cmp === null || cmp >= 0) return null;
   return (
     '【school-starter】プラグインは ' + current + ' に更新されていますが、ルールやひな形の配布（setup）は ' + installed + ' のままです。\n' +
@@ -106,7 +120,7 @@ function versionNotice(dir, current) {
   );
 }
 
-module.exports = { isInDownloads, TIPS, compareVersions, versionNotice };
+module.exports = { isInDownloads, TIPS, compareVersions, versionNotice, SETUP_VERSION };
 
 if (require.main === module) {
 let raw = '';

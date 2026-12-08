@@ -1,6 +1,6 @@
 ---
 name: pre-delivery-check
-description: "納品当日・本番デプロイ直前の最終総合チェック（10項目 YES/NO 形式）。コード自体の脆弱性検査（OWASP/RLS/認証）は `@agent-security-auditor` の責務、本スキルはその外側の『環境・運用・引き渡し』の最後の関門を担う。「納品前チェック」「これ納品して大丈夫？」「最後にチェックして」「リリース前確認」「公開して大丈夫？（運用面）」等の発話で発動。Vercel Sensitive flag / .env git 履歴 / npm audit / 本番セキュリティヘッダー / Supabase RLS 目視 / service_role 棚卸し / 規約 URL 動作 / 引き渡しパッケージ / OAuth App 棚卸し / 無料プラン pause 対策 の 10 項目を、PASS / FAIL / 要確認 / N/A の 4 状態で1ステップずつ対話的に確認し、最後にチェックリストレポートを出力する。"
+description: "納品当日・本番デプロイ直前の最終総合チェック（10項目 YES/NO 形式）。公開先を見分けて項目を切り替える（Cloudflare Workers・D1・wrangler の3期生の道と、Vercel・Supabase の2期生の道）。コード自体の脆弱性検査（OWASP/RLS/認証）は `@agent-security-auditor` の責務、本スキルはその外側の『環境・運用・引き渡し』の最後の関門を担う。「納品前チェック」「これ納品して大丈夫？」「最後にチェックして」「リリース前確認」「公開して大丈夫？（運用面）」等の発話で発動。Vercel Sensitive flag / .env git 履歴 / npm audit / 本番セキュリティヘッダー / Supabase RLS 目視 / service_role 棚卸し / 規約 URL 動作 / 引き渡しパッケージ / OAuth App 棚卸し / 無料プラン pause 対策 の 10 項目（Cloudflare のときは Secrets・公開している URL・D1 の本人確認などの Cloudflare 版 10 項目）を、PASS / FAIL / 要確認 / N/A の 4 状態で1ステップずつ対話的に確認し、最後にチェックリストレポートを出力する。"
 ---
 
 # pre-delivery-check スキル — 納品前の総合健康診断 + 引き渡し書類確認
@@ -42,6 +42,37 @@ description: "納品当日・本番デプロイ直前の最終総合チェック
 
 ユーザーが「先に security-auditor」を選んだ場合はそちらに委ねて終了。「並行で進める」または「既に済」を選んだら次のステップへ。
 
+## 公開先と DB を見分ける（v1.34.0〜・起動時の意図確認より先に）
+
+項目は公開先で変わる。Claude が Glob と Read でプロジェクトのファイルを見て決める（シェルは使わない。`.env*`・`.dev.vars` は開かない）。
+
+**1. いちばん先に、プロジェクトの CLAUDE.md の「公開先:」の1行を見る**（`/new-project` で受講生が決めた答え）。形は3つ: `公開先: cloudflare`／`公開先: vercel`／`公開先: そのほか（<名前>）`
+
+- 1行があり、下の目印と食い違わない → その道で進む（聞かない）
+- 1行があるのに、下の強い目印と食い違う（「公開先: vercel」なのに wrangler 設定がある など）→ **1行に従わずに聞く**。答えが1行と違えば、1行を書き直してよいかも確かめる
+- 1行が無い → 2. の目印で決める
+
+**2. ファイルの目印**
+
+| 軸 | 強い目印 | 二次の目印 |
+|---|---|---|
+| 公開先 = Cloudflare | ルートの `wrangler.toml`／`wrangler.jsonc`／`wrangler.json`／`cloudflare.config.ts` | `package.json` の依存に `wrangler`・`@cloudflare/…`・`@opennextjs/cloudflare`、`.wrangler/` フォルダ |
+| 公開先 = Vercel | `vercel.json`、`.vercel/` フォルダ | `package.json` の依存に `next` があり、Cloudflare の目印が強・二次とも 0 |
+| DB = D1 | wrangler 設定に `d1_databases` | — |
+| DB = Supabase | `package.json` の依存に `@supabase/…` | `supabase/` フォルダ |
+
+| Cloudflare の強い目印 | Vercel の強い目印 | 動き |
+|---|---|---|
+| あり | なし | Cloudflare。「Cloudflare に公開するアプリとして進めます」と1行伝える |
+| なし | あり | Vercel。伝えて、この下の 10 項目へ |
+| あり | あり | **聞く**（乗り換えの途中かもしれない） |
+| なし | なし | 二次の目印を見る。Vercel 側だけ当たる → Vercel／Cloudflare 側だけ当たる → Cloudflare（どちらも伝えて進む）／両方当たる・どちらも当たらない → **聞く** |
+
+- 聞くときは、下の「個人開発かクライアント案件か」の質問と**同じ1回の質問画面にまとめる**（質問は1回のまま）。選択肢は「Cloudflare／Vercel／そのほか（Netlify・レンタルサーバーなど）」で、目印から見て近いほうを先頭に置く。1行が無かったときは、答えを CLAUDE.md に「公開先:」の1行として書いてよいかも同じ画面で聞く
+- 伝えた判定が違っていたら、受講生が言い直せると1文添える
+- 「そのほか」のときは、公開先によらない項目（2・2-b・3・4・7・9）だけ進め、残りは N/A にして「その公開先の秘密の値の置き場を自分で確かめる」と伝える
+- DB が D1 か Supabase か無しかは、Cloudflare 版の中で項目を出し分ける（`references/cloudflare.md` の「DB の違い」）
+
 ## 起動時の意図確認（1問だけ）
 
 受講生に質問を浴びせない。**1 問だけ聞いて分岐**する:
@@ -59,6 +90,8 @@ description: "納品当日・本番デプロイ直前の最終総合チェック
 ---
 
 ## 10 項目チェックリスト（1 ステップずつ対話で進める）
+
+**Cloudflare と決まったとき（3期生の道）**: `${CLAUDE_PLUGIN_ROOT}/skills/pre-delivery-check/references/cloudflare.md` を Read で読み、この下の項目 1〜10・実機検証の代わりに、そちらの項目（C1〜C10・実機検証の C 版）で進める。**読まずに進めない**。この下の項目は Vercel の道（2期生の道）のもので、Cloudflare の道で Vercel のダッシュボードや Supabase の Policies を開かせる指示は出さない。進め方（1 項目ずつ・4 状態・コピペ先を最初に言う）は下と同じ。
 
 **重要な進め方**:
 - 一度に 10 項目全部投げない
@@ -573,7 +606,7 @@ curl -s -o /dev/null -w "%{http_code}\n" \
 
 ## 最終レポート出力フォーマット
 
-10 項目すべてのチェックが終わったら、以下の形式でレポートを出力する:
+10 項目すべてのチェックが終わったら、以下の形式でレポートを出力する（Cloudflare 版で進めたときは、表を `references/cloudflare.md` の「最終レポート（Cloudflare 版）」の表に差し替える）:
 
 ````markdown
 ---
@@ -625,7 +658,7 @@ curl -s -o /dev/null -w "%{http_code}\n" \
 
 ### 並行確認したいもの
 - [ ] `@agent-security-auditor` のレポート結果との突き合わせ
-- [ ] `/school-starter:review` で 2 段階レビュー（Codex 独立レビュー）の済 / 未済
+- [ ] `/school-starter:review` で Codex の点検（Claude の中から・最大3往復）の済 / 未済
 
 ---
 ````
@@ -646,7 +679,7 @@ curl -s -o /dev/null -w "%{http_code}\n" \
 
 【関連スキル】
 - コード自体のセキュリティ: `@agent-security-auditor`
-- 2 段階レビュー（同一モデル盲点 + Codex 独立レビュー）: `/school-starter:review`
+- Codex の点検（Claude の中から別の AI の目で・最大3往復）: `/school-starter:review`
 - 引き渡し書類作成: README.md / docs/handover.md を Claude に依頼
 
 【記録のすすめ】
@@ -674,9 +707,11 @@ curl -s -o /dev/null -w "%{http_code}\n" \
 | 連携先 | 役割分担 |
 |-------|---------|
 | `@agent-security-auditor` | **コード本体の脆弱性**（OWASP / RLS ポリシー妥当性 / 認証 / 入力検証）。**先に走らせる**のが推奨 |
-| `/school-starter:review` | **コードレビュー 2 段階**（feature-dev:code-reviewer + Codex 独立レビュー）。コード変更が大きい納品ではこのスキルの前に実行 |
+| `/school-starter:review` | **Codex の点検**（Claude の中から Codex の公式プラグインに頼む・最大3往復。Codex が使えないときは feature-dev:code-reviewer で代わりに点検）。コード変更が大きい納品ではこのスキルの前に実行 |
 | `/school-starter:learn` | このチェックで見つけた新しい落とし穴を `~/.claude/docs/best-practices.md` / `error-solutions.md` に自動還元（v1.13.0 重複検知強化済み） |
 | `/school-starter:supabase-connection` | 項目 5 / 項目 6 の Supabase 操作で迷ったら参照（SQL Editor 第一推奨ルール） |
+| `torisetsu` | 引き渡しパッケージの「操作の説明書」を作る（Cloudflare 版の項目 C8 に入れてある） |
+| `references/cloudflare.md` | **Cloudflare 版の 10 項目＋実機検証 5 項目**（3期生の道・v1.34.0〜）。公開先が Cloudflare のときはこちらで進める |
 
 ## 設計方針
 
@@ -696,3 +731,4 @@ curl -s -o /dev/null -w "%{http_code}\n" \
 - 項目 9: ちーけん グローバル CLAUDE.md「サードパーティ AI ツールへの Google OAuth 認可」
 - 項目 10: `palpunte-school/CLAUDE.md`「Supabase 無料プラン 7 日 pause 対策」+ コミュニティ慣習（公式に決定的エンドポイントは無い）
 - 全体構成: lesson-07-notes 2026-05-13 で明文化した 10 項目チェックリスト
+- Cloudflare 版（v1.34.0〜）: Cloudflare の公式ドキュメント（Workers・D1・Wrangler。出典の一覧と確認日は `references/cloudflare.md` の末尾）

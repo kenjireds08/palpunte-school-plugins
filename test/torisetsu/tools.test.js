@@ -295,10 +295,10 @@ test('スキル一式（文書と道具）に使えない言葉が無い', () =>
   }
 });
 
-test('package.json: test:torisetsu を test の最後に連結・既存の test:hooks・test:comp-to-lp・test:showcase-video はそのまま', () => {
+test('package.json: test:torisetsu を test の最後に連結・既存の test:hooks・test:pre-delivery-check・test:comp-to-lp・test:showcase-video はそのまま', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.strictEqual(pkg.scripts['test:torisetsu'], 'node --test test/torisetsu/*.test.js');
-  assert.strictEqual(pkg.scripts.test, 'npm run test:hooks && npm run test:comp-to-lp && npm run test:showcase-video && npm run test:torisetsu');
+  assert.strictEqual(pkg.scripts.test, 'npm run test:hooks && npm run test:pre-delivery-check && npm run test:comp-to-lp && npm run test:showcase-video && npm run test:torisetsu');
   assert.match(pkg.scripts['test:hooks'], /^node --test plugins\/school-starter\/scripts\//);
   assert.match(pkg.scripts['test:comp-to-lp'], /^node --test test\/comp-to-lp\//);
 });

@@ -825,6 +825,35 @@ export function hideInitScript(arg) {
   new MutationObserver(put).observe(document, { childList: true, subtree: true });
 }
 
+/**
+ * hide の <style> が実際に効いているか（0.3.9）。<style> があるだけでは足りない（CSP の style-src に止められると、
+ * 要素はあっても sheet が無く、何も隠れない）。sheet と規則が入っていること・当たる要素が全部（中身も）見えなくなっていることを見る
+ * @param {any} page
+ * @param {any} scenario
+ * @returns {Promise<{ present: boolean, applied: boolean, matched: number, hidden: number }>}
+ */
+export async function hideState(page, scenario) {
+  const selector = hideSelector(effectiveHide(scenario));
+  if (!selector) return { present: true, applied: true, matched: 0, hidden: 0 };
+  return page.evaluate(
+    ({ attr, selector }) => {
+      const styles = Array.from(document.querySelectorAll(`style[${attr}]`));
+      const applied = styles.some((s) => {
+        const sheet = /** @type {HTMLStyleElement} */ (s).sheet;
+        return !!sheet && sheet.cssRules.length > 0;
+      });
+      const els = Array.from(document.querySelectorAll(selector));
+      let hidden = 0;
+      for (const el of els) {
+        const all = [el, ...Array.from(el.querySelectorAll("*"))];
+        if (all.every((x) => getComputedStyle(x).visibility === "hidden")) hidden++;
+      }
+      return { present: styles.length > 0, applied, matched: els.length, hidden };
+    },
+    { attr: HIDE_ATTR, selector },
+  );
+}
+
 // ---------------------------------------------------------------- 台本の検証
 
 export const VERBS = Object.freeze(["goto", "click", "clickFirst", "fill", "waitText", "waitFor", "scrollTo", "point", "read", "hrefFrom", "sleep"]);
@@ -3439,6 +3468,9 @@ export async function newPlainContext(browser, vp, opts = {}) {
     locale: "ja-JP",
     timezoneId: "Asia/Tokyo",
     serviceWorkers: opts.serviceWorkers ?? "block",
+    // 0.3.9: ページのセキュリティ設定（CSP の style-src 'self' など）があっても、hide の <style> とカーテンが入るように。
+    // 外すのはこの撮影用ブラウザの中だけ（アプリの守りは変わらない）。本当の守りは「練習・デモ用だけ」の決まりと許可ホスト
+    bypassCSP: true,
   });
   context.setDefaultTimeout(opts.timeoutMs ?? CONST.defaultTimeoutMs);
   context.setDefaultNavigationTimeout(CONST.navTimeoutMs);
@@ -3472,6 +3504,7 @@ export async function openRole(roleName, opts) {
     deviceScaleFactor: vp.scale ?? 1,
     locale: "ja-JP",
     timezoneId: "Asia/Tokyo",
+    bypassCSP: true, // 0.3.9: newPlainContext と同じ（CSP があっても hide とカーテンが入るように）
     ...(storageState ? { storageState } : {}),
     ...(opts.recordVideo ? { recordVideo: opts.recordVideo } : {}),
   });

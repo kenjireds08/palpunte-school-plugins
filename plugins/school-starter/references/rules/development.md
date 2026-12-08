@@ -96,9 +96,9 @@ IMPORTANT: 受講生（GAS / Excel 経験者レベル・非エンジニア前提
 
 1. **プラン作成**: `docs/000_PROJECT_STATUS.md` と task_backlog の該当タスクを読んでから、Plan Mode 等で実装計画を立てる
 2. **配置確認**: Plan Mode のプランは `plansDirectory: "./docs/plans"` 設定（setup 手順 1-10）により **`docs/plans/` に自動保存される**。承認後、ファイル名がタスクと結びつかない場合は **`docs/plans/<タスクID>-plan.md`** にリネームする（例: `docs/plans/T-02-supabase-setup-plan.md`）。Plan Mode を使わず自分でプランを書く場合も同じ場所・同じ命名で保存する。`~/.claude/plans/` などプロジェクト外には置かない（同じフォルダで開いている Codex から読めなくなるため）
-3. **Codex ゲート**: Claude の中から Codex の公式プラグインに次の内容で点検を頼む（別のタブやターミナルに貼る依頼文は作らない）。指摘を直して再点検、を**最大3往復**まで。3往復で残った指摘は直さずにユーザーに見せて区切る:
+3. **Codex ゲート**: Claude の中から Codex の公式プラグインに次の内容で点検を頼む（別のタブやターミナルに貼る依頼文は作らない）。指摘を直して再点検、を**最大3往復**まで。3往復で残った指摘は直さずにユーザーに見せて区切る（パスワード・鍵・お金に関わる計画だけ、4回目を1回頼んでよい。頼み方・使えないときの代わりの点検は `review` スキルと同じ）:
    「`docs/plans/<ファイル名>` を読んで、`docs/000_PROJECT_STATUS.md` と `docs/{NNN}_task_backlog.md` の該当タスクと突き合わせて、実装計画として妥当かレビューしてください。指摘には severity（critical/high/medium/low）を付け、問題なければ approve と明言してください」
-4. **実装**: Codex approve 後に実装 → 完了後は 2 段階コードレビュー（review スキル）
+4. **実装**: Codex approve 後に実装 → 完了後は review スキルで Codex の点検（Claude の中から・最大3往復）
 5. **後片付け**: タスク完了時にプランを `docs/plans/archive/` へ移動し、PROJECT_STATUS / task_backlog を更新する
 
 - `docs/plans/` は **git 管理に含める**（履歴・引き継ぎ・別 PC で効く）。`.claude/plans/`（内部用・gitignore 対象）とは別物

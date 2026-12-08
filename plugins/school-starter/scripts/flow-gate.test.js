@@ -201,3 +201,22 @@ test('「触らないもの」に重い言葉を並べた小さな計画は軽�
   // 打ち消しの無い所に重い言葉があれば、今までどおり通常の流れ
   assert.strictEqual(isLightPlan(plan + '\n\n## 追加\n- ログインの画面も直す'), false);
 });
+
+// --- v1.34.0: Codex の点検の4回目の例外（パスワード・鍵・お金だけ） ---
+
+test('HIT: plans の案内に4回目の例外（パスワード・鍵・お金だけ・1回）が入っている', () => {
+  const r = run('/proj/docs/plans/T-02-plan.md');
+  assert.match(r.reason, /最大3往復/);
+  assert.match(r.reason, /パスワード・鍵・お金に関わる計画だけ、4回目を1回頼んでよい/);
+});
+
+test('Codex の点検の文を小さな計画に写しても、軽い道の判定に当たらない', () => {
+  const { isLightPlan, CODEX_STEP } = require('./flow-gate.js');
+  const plan = [
+    '規模: 小さな作業', '', '# T-01 ボタンの文字を直す', '', '## やること',
+    '- `index.html` のボタンの文字を「送る」から「保存」に変える', '', '## 点検',
+    '- ' + CODEX_STEP,
+  ].join('\n');
+  assert.match(CODEX_STEP, /お金/); // 写した行に重い言葉があることを前提にしている
+  assert.strictEqual(isLightPlan(plan), true);
+});

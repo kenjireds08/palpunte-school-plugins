@@ -162,7 +162,7 @@ HTTP リモート方式の MCP（Context7, stdio でない外部サーバー）�
 
 このプラグインの deny リスト・Hook は **Claude Code の Bash tool / Edit 系 tool にのみ適用**される。同じマシン上で以下のツールを別ターミナル・別ウィンドウで起動しても、それらは**本プラグインの保護対象外**:
 
-- **Codex CLI**（`review` スキルの第三者レビュー用に常駐する想定）
+- **Codex CLI**（別ターミナルで自分で起動したとき。`review` スキルが Claude の中から Codex の公式プラグインを呼ぶときは、点検だけ・ファイルを書き換えない頼み方にし、呼ぶ前後で作業フォルダを比べている）
 - **Cursor / Windsurf / Cline 等の他の AI 開発ツール**
 - **ChatGPT Desktop / Claude Desktop の MCP・Terminal 統合**
 
@@ -170,5 +170,5 @@ HTTP リモート方式の MCP（Context7, stdio でない外部サーバー）�
 
 1. **秘匿情報を含むフォルダ（`~/.ssh`・`~/.aws`・`.env` があるリポジトリ）で Codex CLI を安易に起動しない**
 2. Codex CLI 側で受け取ったコマンドも、**Claude Code と同じ警戒感**で目視確認してから実行する（`curl | sh`・`eval $(curl)`・秘密ファイルを外部送信する流れは Codex 側でも自分で弾く）
-3. `review` スキルの「作業サマリー」コピペ用途以外では、Codex CLI にプロジェクト全体を読ませない方針も選択肢
+3. `review` スキルの点検（Claude の中から・読むだけ）以外では、Codex CLI にプロジェクト全体を読ませない方針も選択肢
 4. 他 AI ツール側にも独自の sandbox / 承認プロンプト設定があるなら ON にする（ツール横断で多層防御する）

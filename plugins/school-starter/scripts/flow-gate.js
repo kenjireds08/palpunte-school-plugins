@@ -59,7 +59,10 @@ const FILE_TOKEN_RE = /[\w./-]+\.(?:ts|tsx|js|jsx|mjs|cjs|html|css|scss|sql|json
 // Codex の点検の案内（v1.33.0〜: 別タブ・別ターミナルに貼る旧方式から、Claude の中から頼む形へ）
 const CODEX_STEP =
   'Claude の中から Codex の公式プラグインで計画を点検してもらう（別のタブやターミナルに貼る依頼文は作らない）。' +
-  '指摘を直して点検をもう一度、を最大3往復まで。3往復で残った指摘は、直さずにユーザーに見せて区切る';
+  '指摘を直して点検をもう一度、を最大3往復まで。3往復で残った指摘は、直さずにユーザーに見せて区切る' +
+  // v1.34.0〜: 4回目の例外（2026-12-01 の決め）。この文が計画に写されても軽い道の判定に当たらないよう、
+  // 打ち消しの言葉（しない）を同じ行に入れている（stripNegated で外れる）
+  '（パスワード・鍵・お金に関わる計画だけ、4回目を1回頼んでよい。ほかの計画では4回目はしない）';
 const SMALL_MARK_NOTE =
   '次からの計画について: 1〜2ファイル・数十行の小さな作業で、データ・ログイン・お金・本番・削除・送信に触れない計画なら、' +
   '計画の先頭に「規模: 小さな作業」と1行書く（判断用 HTML を求めない軽い案内になる）。' +
@@ -114,7 +117,7 @@ function hasClientCopy(filePath) {
   }
 }
 
-module.exports = { isLightPlan, isProgressRecord, hasClientCopy, LIGHT_MAX_LINES };
+module.exports = { isLightPlan, isProgressRecord, hasClientCopy, LIGHT_MAX_LINES, CODEX_STEP };
 
 if (require.main === module) {
 let d = '';

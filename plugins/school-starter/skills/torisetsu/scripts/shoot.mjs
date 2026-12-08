@@ -35,9 +35,12 @@
  *   （ログインの状態・画像はそのまま）。名前の書いていない対象は、押す直前（runSteps の hooks.beforeClick）で止める。
  *   次にすることは 2 つから選ぶ: (a) 撮れている画像をそのまま使い、記録のあるカットは撮り直さずに先へ進む（既定。画像があるとき）／
  *   (b) アプリで作られたデータを使う人が消し、記録のファイルも消してから撮り直す（画像が無いときはこれだけ）
+ * - hide の確認（0.3.9）: 撮る直前に、写さない要素（hide）を隠す <style> が本当に効いているか（lib の hideState。sheet と規則が
+ *   入っている・当たる要素が全部見えない）を確かめ、効いていなければ撮らずに止める（終了コード 3。そのカットの画像は出さない）。
+ *   ブラウザは lib が bypassCSP: true で開くので、ページのセキュリティ設定（CSP）があっても入る
  *
  * 終了コード: 0 成功／1 台本の誤り・--only の指定違い／2 ログインできない・前のカットの値が無い／
- *   3 押す・待つ対象が 0 件・押す対象が 2 件以上・押さないもの・待ちの時間切れ（枠の対象が 0 件は外して 0）／4 Playwright・chromium が無い
+ *   3 押す・待つ対象が 0 件・押す対象が 2 件以上・押さないもの・待ちの時間切れ・hide が効いていない（枠の対象が 0 件は外して 0）／4 Playwright・chromium が無い
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -67,6 +70,7 @@ import {
   markBoxes,
   bandShift,
   invisibleReasonText,
+  hideState,
   openRole,
   parseArgs,
   probeVisible,
@@ -116,6 +120,29 @@ function confirmAgainHint(studio, cuts, slugs) {
   const rest = cuts.filter((c) => !slugs.includes(c.slug) && !has(c.slug)).map((c) => `node ${quotePath(SELF)} --only ${c.slug}`);
   const next = rest.length ? `まだ無い画像だけを撮ります: ${rest.join("・")}` : `次は node ${quotePath(path.join(path.dirname(SELF), "build.mjs"))}`;
   return `(a) 前の回の画像をそのまま使うなら、記録のあるカット（${slugs.join("・")}）は撮り直さずに進みます。${next}／(b) 撮り直すなら、${redo}`;
+}
+
+/**
+ * 写さない要素（hide）を隠す設定が、撮る直前の画面で効いているか（0.3.9）。効いていなければ撮らずに止める（終了コード 3）。
+ * record のカーテンの確認と同じ考え方: <style> があるだけでは足りない（CSP に止められると、あっても何も隠れない）
+ * @param {any} page @param {any} scenario @param {string} where
+ */
+async function assertHideWorks(page, scenario, where) {
+  const h = await hideState(page, scenario);
+  if (!h.present || !h.applied) {
+    fail(
+      EXIT.FAIL,
+      `${where}: 写さない要素（hide）を隠す設定が、このページに入りませんでした。隠すはずの所がそのまま写るので、このカットは撮らずに止めました（この画像は出していません）`,
+      "スキルの版が 0.3.9 より前なら、新しいスキルを入れ直してから、同じ依頼文をもう一度送ってください（0.3.9 から、ページのセキュリティ設定（CSP）があっても入るようにしました）。0.3.9 以降でもう一度同じ表示が出たら、このアプリは隠しながら撮れません。撮影はここで止めたままにして、この表示の全文を講師に送ってください",
+    );
+  }
+  if (h.hidden !== h.matched) {
+    fail(
+      EXIT.FAIL,
+      `${where}: 写さない要素（hide）が ${h.matched - h.hidden} 件、アプリ側の指定で見えたままです。そのまま写るので、このカットは撮らずに止めました（この画像は出していません）`,
+      "アプリの画面がその要素を強く「見える」に指定していて、隠せません。台本の cuts からこのカットを外して（その画面は撮らない）、同じ依頼文をもう一度送ってください",
+    );
+  }
 }
 
 /** その手順の並びで read する変数の名前 */
@@ -503,6 +530,8 @@ main(async () => {
       if (outside.length) notes.push(`${cut.slug}: 枠 ${outside.join("・")} が 1 画面に入りきりません（画面の外の部分は写りません）`);
       const st = await settle(r.page);
       if (st.timedOut) notes.push(`${cut.slug}: 画面の読み込みが ${Math.round(CONST.settleMaxMs / 1000)} 秒で落ち着かなかったので、そのまま撮りました`);
+      // 0.3.9: 写さない要素（hide）を隠す <style> が本当に効いているかを、撮る直前に確かめる（効いていなければ撮らずに止める）
+      await assertHideWorks(r.page, scenario, where);
 
       let drawn;
       let left = -1;

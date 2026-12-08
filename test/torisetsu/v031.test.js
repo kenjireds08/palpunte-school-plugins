@@ -397,7 +397,7 @@ test('文書（0.3.1）: 題材固有の値が SKILL.md・references・templates
   assert.match(skillMd, /`forbid\.viewOnly` は探索の結果から決める/);
   assert.match(skillMd, /台本が無いうちでも打てる/);
   assert.match(skillMd, /デモの人の名前・メールアドレスが並ぶ一覧は、既定では撮ってよい/);
-  assert.strictEqual(fs.readFileSync(path.join(SKILL, 'VERSION'), 'utf8').trim(), '0.3.8'); // 0.3.8 で上げた（旧=0.3.7・その前=0.3.6・その前=0.3.5・その前=0.3.4）
+  assert.strictEqual(fs.readFileSync(path.join(SKILL, 'VERSION'), 'utf8').trim(), '0.3.9'); // 0.3.9 で上げた（旧=0.3.8・その前=0.3.7・その前=0.3.6・その前=0.3.5・その前=0.3.4）
 });
 
 test('app.press が main（テスト用のデータを作る）: 撮影で押すカット 1 つ＋動画で押す 1 本（確定 → 完了 → 履歴）は検証も注意も無く通る＝最大 2 件・押す動画 2 本目は注意・文書は「画像と動画で 1 件ずつ」', async () => {

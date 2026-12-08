@@ -388,11 +388,11 @@ test('E scenario.md: closing の説明に 0.3.4 の決まり（…ガイド・�
 
 // ---------------------------------------------------------------- F: 版
 
-// 0.3.8 で版を上げた（旧=VERSION 0.3.7・「0.3.7 より前なら」。その前=0.3.6・0.3.5）。0.3.8 の版の検査は v038.test.js
-test('F 版: VERSION は 0.3.8（0.3.8 で上げた）・SKILL.md の版の確認は 0.3.3 のままではない', () => {
-  assert.strictEqual(fs.readFileSync(path.join(SKILL, 'VERSION'), 'utf8').trim(), '0.3.8');
+// 0.3.9 で版を上げた（旧=VERSION 0.3.8・「0.3.8 より前なら」）。その前に 0.3.8 で版を上げた（旧=VERSION 0.3.7・「0.3.7 より前なら」。その前=0.3.6・0.3.5）。0.3.9 の版の検査は v039.test.js
+test('F 版: VERSION は 0.3.9（0.3.9 で上げた）・SKILL.md の版の確認は 0.3.3 のままではない', () => {
+  assert.strictEqual(fs.readFileSync(path.join(SKILL, 'VERSION'), 'utf8').trim(), '0.3.9');
   const skill = fs.readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8');
-  assert.match(skill, /スキルの版が 0\.3\.8 より前なら/);
+  assert.match(skill, /スキルの版が 0\.3\.9 より前なら/);
   assert.doesNotMatch(skill, /0\.3\.3 より前なら/);
 });
 

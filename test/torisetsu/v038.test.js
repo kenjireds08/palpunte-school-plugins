@@ -103,11 +103,11 @@ test('Homebrew の ffmpeg（6.1 以降・Windows の ffmpeg-static と同じく�
 
 // ---------------------------------------------------------------- 版と文書
 
-test('版: VERSION は 0.3.8・SKILL.md の版の確認も 0.3.8・180 行以下・1 行 350 文字以下', () => {
-  assert.strictEqual(fs.readFileSync(path.join(SKILL, 'VERSION'), 'utf8').trim(), '0.3.8');
+test('版: VERSION は 0.3.9・SKILL.md の版の確認も 0.3.9（0.3.9 で上げた）・180 行以下・1 行 350 文字以下', () => {
+  assert.strictEqual(fs.readFileSync(path.join(SKILL, 'VERSION'), 'utf8').trim(), '0.3.9');
   const skill = fs.readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8');
-  assert.match(skill, /スキルの版が 0\.3\.8 より前なら/);
-  assert.doesNotMatch(skill, /0\.3\.7 より前なら/);
+  assert.match(skill, /スキルの版が 0\.3\.9 より前なら/);
+  assert.doesNotMatch(skill, /0\.3\.[78] より前なら/);
   const lines = skill.split('\n');
   assert.ok(lines.length <= 180, `${lines.length} 行`);
   for (const [i, l] of lines.entries()) assert.ok([...l].length <= 350, `${i + 1} 行目`);

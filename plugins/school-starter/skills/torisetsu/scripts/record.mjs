@@ -753,7 +753,7 @@ async function recordOne(scenario, job, studio, browser) {
         };
         const releaseHere = async (step) => {
           await settle(page);
-          if (!(await curtainIsUp(page))) fail(EXIT.FAIL, `${W}[${step}]: カーテンが張られていません（素の画面が写るので止めました。動画は残していません）`, "ブラウザの拡張や、ページのセキュリティ設定（CSP）でカーテンが入らないことがあります。講師に知らせてください");
+          if (!(await curtainIsUp(page))) fail(EXIT.FAIL, `${W}[${step}]: カーテンが張られていません（素の画面が写るので止めました。動画は残していません）`, "録画の初めに画面を覆う幕（カーテン）が、このページに入りませんでした。スキルの版が 0.3.9 より前なら、新しいスキルを入れ直してから、同じ依頼文をもう一度送ってください（0.3.9 から、ページのセキュリティ設定（CSP）があっても入るようにしました）。0.3.9 以降でもう一度同じ表示が出たら、このアプリは動画にできません。依頼文から「動画つきで」を外して送り直し、画像のガイドだけを作ってください");
           if (!(await hideStylePresent(page))) fail(EXIT.FAIL, `${W}[${step}]: 写さない要素を隠す設定（hide）が入っていません。止めました`, "講師に知らせてください");
           await check(step, "curtain");
           await releaseCurtain(page);
