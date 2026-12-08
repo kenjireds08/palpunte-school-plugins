@@ -63,3 +63,83 @@ test('clear でも注意を出す', () => {
 test('resume では何も出さない', () => {
   assert.strictEqual(run({ source: 'resume', cwd: '/Users/taro/Downloads' }), null);
 });
+
+// --- v1.33.0: 金曜の TIPS を道に依らない形に・Codex 別タブの廃止・版ずれの知らせ ---
+
+const fs = require('node:fs');
+const os = require('node:os');
+const { TIPS, compareVersions, versionNotice } = require('./session-tips.js');
+
+test('TIPS: Supabase だけの決め打ちをやめ、Cloudflare（D1）と2期生の道の両方に当たる', () => {
+  const friday = TIPS[5];
+  assert.doesNotMatch(friday, /^Supabase RLS は全テーブル/);
+  assert.match(friday, /本人以外のデータが見えないか/);
+  assert.match(friday, /D1/);
+  assert.match(friday, /2期生の道の Supabase/);
+});
+
+test('TIPS: 「Codex 別タブ」の案内は残っていない（Claude の中から Codex・最大3往復）', () => {
+  assert.strictEqual(TIPS.length, 7);
+  for (const t of TIPS) assert.doesNotMatch(t, /別タブ/);
+  assert.match(TIPS[3], /Claude の中から Codex の公式プラグイン/);
+  assert.match(TIPS[3], /最大3往復/);
+});
+
+test('compareVersions(): 版の大小', () => {
+  assert.ok(compareVersions('1.32.0', '1.33.0') < 0);
+  assert.ok(compareVersions('1.9.0', '1.10.0') < 0);
+  assert.strictEqual(compareVersions('1.33.0', '1.33.0'), 0);
+  assert.ok(compareVersions('1.34.0', '1.33.0') > 0);
+  assert.strictEqual(compareVersions('abc', '1.33.0'), null);
+});
+
+function withConfigDir(versionText, fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'session-tips-'));
+  try {
+    if (versionText !== undefined) fs.writeFileSync(path.join(dir, '.school-starter-version'), versionText);
+    return fn(dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('versionNotice(): setup の版が古ければ「setup をもう一度」を返す', () => {
+  withConfigDir('1.32.0\n', (dir) => {
+    const n = versionNotice(dir, '1.33.0');
+    assert.match(n, /1\.33\.0 に更新されています/);
+    assert.match(n, /1\.32\.0 のまま/);
+    assert.match(n, /\/school-starter:setup をもう一度/);
+  });
+});
+
+test('versionNotice(): 同じ版・新しい版・setup 未実行・読めない版では何も返さない', () => {
+  withConfigDir('1.33.0', (dir) => assert.strictEqual(versionNotice(dir, '1.33.0'), null));
+  withConfigDir('1.34.0', (dir) => assert.strictEqual(versionNotice(dir, '1.33.0'), null));
+  withConfigDir(undefined, (dir) => assert.strictEqual(versionNotice(dir, '1.33.0'), null));
+  withConfigDir('いつか', (dir) => assert.strictEqual(versionNotice(dir, '1.33.0'), null));
+  withConfigDir('1.32.0', (dir) => assert.strictEqual(versionNotice(dir, null), null));
+});
+
+function runWithConfig(input, dir) {
+  const r = spawnSync(process.execPath, [HOOK_PATH], {
+    input: JSON.stringify(input),
+    encoding: 'utf8',
+    env: { ...process.env, CLAUDE_CONFIG_DIR: dir },
+  });
+  assert.strictEqual(r.status, 0);
+  return JSON.parse(r.stdout).hookSpecificOutput.additionalContext;
+}
+
+test('Hook: CLAUDE_CONFIG_DIR の版が古ければ起動時に知らせを末尾に足す（先頭は今までどおり）', () => {
+  withConfigDir('0.1.0', (dir) => {
+    const ctx = runWithConfig({ source: 'startup', cwd: '/Users/taro/Downloads' }, dir);
+    assert.match(ctx, /^【school-starter】ダウンロードフォルダで起動しています/);
+    assert.match(ctx, /今日のリマインダー[\s\S]*\/school-starter:setup をもう一度/);
+  });
+});
+
+test('Hook: /clear のときは版ずれの知らせを出さない（起動時だけ）', () => {
+  withConfigDir('0.1.0', (dir) => {
+    assert.doesNotMatch(runWithConfig({ source: 'clear', cwd: '/Users/taro/app' }, dir), /setup をもう一度/);
+  });
+});

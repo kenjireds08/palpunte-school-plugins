@@ -1,13 +1,13 @@
 ---
 name: supabase-connection
-description: "Supabase案件で接続・DB操作・スキーマ管理が必要なとき。Supabase CLI + psql or Supabase Studio SQL Editor で進める方針を提供。受講生向けのデータ操作は SQL Editor を第一推奨。トリガー: 「Supabaseに接続」「DBの中身を確認」「テーブルを作成」「マイグレーション」「データを削除」「SQLを実行」「.env.local に SUPABASE_URL を設定」等。"
+description: "Supabase の案件のときだけ使う（2期生の道: Next.js＋Supabase＋Vercel）。プロジェクトの CLAUDE.md が「公開先: vercel」、または supabase/ フォルダ・依存の @supabase/* がある案件で、接続・DB操作・スキーマ管理が必要なとき。Supabase CLI + psql or Supabase Studio SQL Editor で進める方針を提供。受講生向けのデータ操作は SQL Editor を第一推奨。Supabase の案件の中でのトリガー: 「Supabaseに接続」「DBの中身を確認」「テーブルを作成」「マイグレーション」「データを削除」「SQLを実行」「Supabase の SQL Editor」「.env.local に SUPABASE_URL を設定」等。Cloudflare の D1 の案件（「公開先: cloudflare」・wrangler の設定がある）では使わない。"
 ---
 
 # Supabase 接続・DB操作（CLI + SQL Editor で進める）
 
 ## このスキルを発動する条件
 
-以下のいずれかに該当したら、この方針に従って進める：
+**Supabase の案件（2期生の道）で**、以下のいずれかに該当したら、この方針に従って進める（Cloudflare の D1 の案件では使わず、`~/.claude/rules/cloudflare-workers.md` に従う）：
 
 - Supabase案件で接続セットアップを行う
 - データベースの中身を確認・SQL実行する

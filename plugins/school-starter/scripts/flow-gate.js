@@ -20,12 +20,103 @@
  *   - *estimate*.md      → HTML 御見積書→PDF 化を問いかけて待つ（実案件はインフラ実費）
  *     （estimate_for_client.html は清書後なので対象外＝.md のみ）
  *   - docs/plans/*.md    → Codex レビュー後に「判断用 HTML 要約」を作らせる（v1.25.0〜）
+ *     v1.33.0〜: 小さな計画（40 行未満・重い言葉なし・触るファイル 3 未満、または「規模: 小さな作業」の印）は
+ *     判断用 HTML を求めず Codex の点検だけ。進み具合の記録・同じファイルの上書き（tool_response.type=update）は対象外
  *
  * inject 方式: 終了 0 + stdout に {"decision":"block","reason":"..."}（PostToolUse 公式サポート）。
  *   reason が Claude にフィードバックされ、次の行動を促す（ツールは実行済みなので
  *   ファイルは書かれたまま。エラー表示にはならない）。
  */
 
+const fs = require('fs');
+const path = require('path');
+
+// 計画の行数の上限（v1.33.0〜）。これ未満で重い言葉が無ければ「軽い道」（判断用 HTML を求めない）。
+// 根拠: 練習で作った本物のタスク計画 41 本（archive を含む）は最小 44 行・中央 約 80 行だったため、
+// 上限を 44 未満の 40 に置き、本物のタスク計画は 1 本も軽い道に入らない保守的な値にした。
+const LIGHT_MAX_LINES = 40;
+// 「規模: 小さな作業」の印があるときに軽い道を認める行数の上限（印だけで長い計画を素通りさせない）
+const MARKED_MAX_LINES = 80;
+// 触るファイル（.md 以外）がこの数以上なら、印があっても通常の流れ
+const MAX_LIGHT_FILES = 3;
+
+// 重い言葉（データ・ログイン・お金・本番・消す・送る）。1 つでもあれば通常の流れ
+const HEAVY_RE = new RegExp(
+  [
+    '(?:^|[^A-Za-z0-9])(?:D1|DB|R2|KV|SQL|RLS)(?![A-Za-z0-9])',
+    'データベース|マイグレーション|migration',
+    '認証|ログイン|login|パスワード|セッション',
+    'お金|料金|決済|支払|課金|請求',
+    '本番|production|(?:^|[^A-Za-z0-9])prod(?![A-Za-z0-9])',
+    '削除|消す|消し|delete|drop',
+    '送信|メール|mail',
+  ].join('|'),
+  'i'
+);
+const SMALL_MARK_RE = /規模\s*[:：]\s*小さな作業/;
+const FILE_TOKEN_RE = /[\w./-]+\.(?:ts|tsx|js|jsx|mjs|cjs|html|css|scss|sql|json|jsonc|toml|ya?ml|py|sh|vue|svelte)\b/gi;
+
+// Codex の点検の案内（v1.33.0〜: 別タブ・別ターミナルに貼る旧方式から、Claude の中から頼む形へ）
+const CODEX_STEP =
+  'Claude の中から Codex の公式プラグインで計画を点検してもらう（別のタブやターミナルに貼る依頼文は作らない）。' +
+  '指摘を直して点検をもう一度、を最大3往復まで。3往復で残った指摘は、直さずにユーザーに見せて区切る';
+const SMALL_MARK_NOTE =
+  '次からの計画について: 1〜2ファイル・数十行の小さな作業で、データ・ログイン・お金・本番・削除・送信に触れない計画なら、' +
+  '計画の先頭に「規模: 小さな作業」と1行書く（判断用 HTML を求めない軽い案内になる）。' +
+  'データの形を変える・3ファイル以上を触る計画は、印を付けても通常の流れになる。';
+
+// 進み具合の記録（計画ではない）か。見本づくりの進み具合などを plans に置いても発火させない
+// 名前が「-plan.md」で終わる計画（例: T-12-progress-dashboard-plan.md）は、言葉を含んでも計画として扱う
+function isProgressRecord(base) {
+  if (/mockup-plan/i.test(base)) return true;
+  if (/-plan\.md$/i.test(base)) return false;
+  return /(progress|worklog|handoff|進捗|進み具合)/i.test(base);
+}
+
+// 軽い道に入れてよい小さな計画か。中身が読めないときは通常の流れ（安全側）
+// 重い言葉を探す前に、「触らない」と書いた所を外す（1.33 の試験で、
+// 「データ・ログイン・本番・削除には触れない」と書いた小さな計画が重い計画と判定されたため）
+// (1) 見出しが「触らない／やらない／対象外」の節は、次の見出しまで丸ごと外す
+// (2) 打ち消しの言葉（触れない・触らない・使わない・変えない・しない・対象外）を含む行を外す
+const NEG_HEADING_RE = /^#{1,6}\s*.*(触らない|触れない|やらない|しない|対象外|non-goals?)/i;
+const NEG_LINE_RE = /(触れない|触らない|使わない|変えない|しない|対象外)/;
+function stripNegated(content) {
+  const out = [];
+  let skipping = false;
+  for (const line of content.split(/\r?\n/)) {
+    if (/^#{1,6}\s/.test(line)) skipping = NEG_HEADING_RE.test(line);
+    if (skipping || NEG_LINE_RE.test(line)) continue;
+    out.push(line);
+  }
+  return out.join('\n');
+}
+
+function isLightPlan(content) {
+  if (typeof content !== 'string' || content.trim() === '') return false;
+  if (HEAVY_RE.test(stripNegated(content))) return false;
+  const files = new Set((content.match(FILE_TOKEN_RE) || []).map((t) => t.toLowerCase()));
+  if (files.size >= MAX_LIGHT_FILES) return false;
+  const lines = content.replace(/\n+$/, '').split(/\r?\n/).length;
+  if (lines < LIGHT_MAX_LINES) return true;
+  return SMALL_MARK_RE.test(content) && lines < MARKED_MAX_LINES;
+}
+
+// 同じ名前の清書（<名前>_for_client.html）がもう同じフォルダにあるか
+function hasClientCopy(filePath) {
+  try {
+    const clientPath = path.join(
+      path.dirname(filePath),
+      path.basename(filePath).replace(/\.md$/i, '') + '_for_client.html'
+    );
+    return fs.existsSync(clientPath);
+  } catch (_e) {
+    return false;
+  }
+}
+
+module.exports = { isLightPlan, isProgressRecord, hasClientCopy, LIGHT_MAX_LINES };
+
+if (require.main === module) {
 let d = '';
 process.stdin.on('data', (c) => (d += c));
 process.stdin.on('end', () => {
@@ -68,13 +159,21 @@ process.stdin.on('end', () => {
       }
     }
     // ③ estimate.md → HTML 御見積書→PDF 化を問いかけ（#21）+ 実案件インフラ実費（#19）
-    else if (/estimate/i.test(base) && /\.md$/i.test(base) && !/_for_client\./i.test(base)) {
+    else if (
+      /estimate/i.test(base) &&
+      /\.md$/i.test(base) &&
+      !/_for_client\./i.test(base) &&
+      !hasClientCopy(p)
+    ) {
       reason =
         '見積もりドラフトができました。\n' +
         'ユーザーに「クライアントに渡せるよう、HTML 御見積書として清書して、' +
         'ブラウザで PDF として保存できるようにしますか？」と問いかけ、返答を待ってください。\n' +
         '実案件（production 運用）の場合は、ランニングコストを3層【① 初期費用 / ② 月額インフラ実費 / ③ 月額保守】で明示し、' +
-        'Supabase Pro $25 + Vercel Pro $20 ≈ 月$45 の実費計上を確認すること（「無料枠スタート可」だけだと誤解を与える）。';
+        '月額インフラ実費は案件の公開先の方で書くこと（「無料枠スタート可」だけだと誤解を与える）:\n' +
+        '- 3期生の道（Cloudflare）: 無料枠で始められる／Workers Paid 月 $5\n' +
+        '- 2期生の道（Vercel・Supabase のアーカイブ）: Supabase Pro $25 + Vercel Pro $20 ≈ 月 $45\n' +
+        '公開先はプロジェクトの CLAUDE.md の「公開先:」の1行で確かめる。無ければユーザーに聞く。';
     }
     // ④ docs/plans/*.md → Codex レビュー後に「判断用 HTML 要約」を作る（v1.25.0〜）
     //    背景: 実装プランの .md は分量も専門用語も多く、非エンジニアは読み切れずに
@@ -85,30 +184,43 @@ process.stdin.on('end', () => {
       /\.md$/i.test(base) &&
       dirs.includes('plans') &&
       !dirs.includes('archive') &&
-      !/^(README|CLAUDE|AGENTS)\.md$/i.test(base)
+      !/^(README|CLAUDE|AGENTS)\.md$/i.test(base) &&
+      !isProgressRecord(base) && // 進み具合の記録（計画ではない）は対象外（v1.33.0〜）
+      input.tool_response?.type !== 'update' // 同じファイルの2回目以降の Write は対象外（v1.33.0〜）
     ) {
       const root = process.env.CLAUDE_PLUGIN_ROOT || '';
-      reason =
-        '実装プラン（' + base + '）ができました。このあとの順番を必ず守ってください。\n' +
-        '1. まず Codex に読ませてレビューしてもらうよう、ユーザーに依頼文をコピペ用に案内する\n' +
-        '2. Codex が approve したら、**実装に入る前に**同じ内容の「判断用 HTML 要約」を\n' +
-        '   同じフォルダに <同じファイル名>.html として作る\n' +
-        '3. ブラウザで開いて見せ、ユーザーの判断を待つ（ここで初めて実装に入ってよい）\n\n' +
-        '判断用 HTML のルール:\n' +
-        '- 1 画面で読み終わる分量にする。プランの .md をそのまま HTML にしない\n' +
-        '- 専門用語・ファイル名・ライブラリ名を書かない。画面や機能の言葉で書く\n' +
-        '- 中身は「全体像の図／決めてほしいこと（最大3つ）／何が変わるか／触る範囲／リスクと戻し方」\n' +
-        '- **図を必ず1つ入れる**。登場人物・モノを箱で置き、矢印に動詞のラベルを振った線画にする\n' +
-        '  図はインライン SVG で描く（mermaid・外部読み込みは file:// で開くと描画されないため不可）\n' +
-        '  描き方の基準は eli5 スキルの「図のスタイル」「絵記号の語彙」に揃える\n' +
-        '- 「承認しますか？」ではなく「①②③のどれにしますか？」の形にする\n' +
-        '- ダークモード対応は付けない（説明資料はライト固定）\n' +
-        (root
-          ? '- ひな形が ' + root + '/references/plan-summary-template.html にあります。\n' +
-            '  必ず読んでから作ってください（CSS はそのまま使い、{{ }} だけ差し替える）\n'
-          : '') +
-        '\n技術的な詳細は .md 側に残したままでよく、HTML から落として構いません。' +
-        '技術的な妥当性は Codex が担当し、ユーザーは「これは自分が求めているものか」を判断する担当です。';
+      const content = input.tool_input?.content;
+      if (isLightPlan(content)) {
+        // 軽い道（v1.33.0〜）: 判断用 HTML は求めず、Codex の点検だけ
+        reason =
+          '小さな計画（' + base + '）ができました。この大きさなら判断用 HTML は作らなくてよいです。\n' +
+          '1. ' + CODEX_STEP + '\n' +
+          '2. 点検が終わったら、計画の要点を2〜3行でユーザーに伝え、返事をもらってから実装に入る\n\n' +
+          SMALL_MARK_NOTE;
+      } else {
+        reason =
+          '実装プラン（' + base + '）ができました。このあとの順番を必ず守ってください。\n' +
+          '1. ' + CODEX_STEP + '\n' +
+          '2. Codex の点検が済んだら、**実装に入る前に**同じ内容の「判断用 HTML 要約」を\n' +
+          '   同じフォルダに <同じファイル名>.html として作る\n' +
+          '3. ブラウザで開いて見せ、ユーザーの判断を待つ（ここで初めて実装に入ってよい）\n\n' +
+          '判断用 HTML のルール:\n' +
+          '- 1 画面で読み終わる分量にする。プランの .md をそのまま HTML にしない\n' +
+          '- 専門用語・ファイル名・ライブラリ名を書かない。画面や機能の言葉で書く\n' +
+          '- 中身は「全体像の図／決めてほしいこと（最大3つ）／何が変わるか／触る範囲／リスクと戻し方」\n' +
+          '- **図を必ず1つ入れる**。登場人物・モノを箱で置き、矢印に動詞のラベルを振った線画にする\n' +
+          '  図はインライン SVG で描く（mermaid・外部読み込みは file:// で開くと描画されないため不可）\n' +
+          '  描き方の基準は eli5 スキルの「図のスタイル」「絵記号の語彙」に揃える\n' +
+          '- 「承認しますか？」ではなく「①②③のどれにしますか？」の形にする\n' +
+          '- ダークモード対応は付けない（説明資料はライト固定）\n' +
+          (root
+            ? '- ひな形が ' + root + '/references/plan-summary-template.html にあります。\n' +
+              '  必ず読んでから作ってください（CSS はそのまま使い、{{ }} だけ差し替える）\n'
+            : '') +
+          '\n技術的な詳細は .md 側に残したままでよく、HTML から落として構いません。' +
+          '技術的な妥当性は Codex が担当し、ユーザーは「これは自分が求めているものか」を判断する担当です。\n\n' +
+          SMALL_MARK_NOTE;
+      }
     }
 
     if (reason) {
@@ -120,3 +232,4 @@ process.stdin.on('end', () => {
     process.exit(0);
   }
 });
+}

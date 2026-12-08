@@ -32,7 +32,7 @@ allowed-tools: Bash, Read, Write, Edit, AskUserQuestion, Glob
 | 防御層 | `/plugin install` 直後 | `/school-starter:setup` 完走後 |
 |--------|----------------------|-------------------------------|
 | Hook 4種（連結 / 危険パターン / 不可視Unicode / .md作成制御） | ✅ **即有効**（hooks.json は install 時点で読み込まれる） | ✅ 有効のまま |
-| グローバル rules（~/.claude/rules/ 6種） | ❌ 未配布 | ✅ 配布完了 |
+| グローバル rules（~/.claude/rules/ 7種） | ❌ 未配布 | ✅ 配布完了 |
 | settings.json deny リスト（~/.ssh/** / curl 等） | ❌ 未配布 | ✅ 配布完了 |
 | security-auditor サブエージェント / interview スキル等 | ❌ 未配布 | ✅ 配布完了 |
 
@@ -86,7 +86,7 @@ allowed-tools: Bash, Read, Write, Edit, AskUserQuestion, Glob
 
 ### 1-2. グローバルルール（~/.claude/rules/）
 
-`~/.claude/rules/` ディレクトリを確認し、以下の6ファイルを配置:
+`~/.claude/rules/` ディレクトリを確認し、以下の7ファイルを配置:
 
 | ファイル | テンプレート元 | 役割 |
 |---------|-------------|------|
@@ -94,8 +94,9 @@ allowed-tools: Bash, Read, Write, Edit, AskUserQuestion, Glob
 | `~/.claude/rules/development.md` | `${CLAUDE_PLUGIN_ROOT}/references/rules/development.md` | 開発原則 |
 | `~/.claude/rules/test.md` | `${CLAUDE_PLUGIN_ROOT}/references/rules/test.md` | テスト・lint改ざん防止 |
 | `~/.claude/rules/web-content-security.md` | `${CLAUDE_PLUGIN_ROOT}/references/rules/web-content-security.md` | 外部コンテンツ安全性 |
-| `~/.claude/rules/vercel-deployment.md` | `${CLAUDE_PLUGIN_ROOT}/references/rules/vercel-deployment.md` | Vercel CLI 方針（vercel.json/next.config編集時に paths で自動ロード） |
-| `~/.claude/rules/supabase-security.md` | `${CLAUDE_PLUGIN_ROOT}/references/rules/supabase-security.md` | Supabase RLS チェック（migrations/, *.sql 編集時に paths で自動ロード） |
+| `~/.claude/rules/cloudflare-workers.md` | `${CLAUDE_PLUGIN_ROOT}/references/rules/cloudflare-workers.md` | 3期生の道（Cloudflare）の決まり（wrangler.toml / wrangler.jsonc / wrangler.json・プロジェクト直下の migrations/ 編集時に paths で自動ロード）（v1.33.0〜） |
+| `~/.claude/rules/vercel-deployment.md` | `${CLAUDE_PLUGIN_ROOT}/references/rules/vercel-deployment.md` | 2期生の道（アーカイブ）: Vercel CLI 方針（vercel.json/next.config編集時に paths で自動ロード） |
+| `~/.claude/rules/supabase-security.md` | `${CLAUDE_PLUGIN_ROOT}/references/rules/supabase-security.md` | 2期生の道（アーカイブ）: Supabase RLS チェック（supabase/ の下・名前に supabase が入ったファイルを編集するときに paths で自動ロード。v1.33.0〜 D1 の migrations/ では読み込まない） |
 
 初回: テンプレートを読み込んで作成
 更新時: テンプレートの最新版で上書き
@@ -184,6 +185,21 @@ weekly-checklist.md / design-md-template.md / ui-prohibited-patterns.md / onboar
 
 ※ CLAUDE.mdだけは上書きしない。ユーザーが自分で育てていくファイルのため。
 
+**既に入れた人の CLAUDE.md に古い文が残っているとき（v1.33.0〜・SETUP_MODE = 更新 のときだけ）**:
+
+`~/.claude/CLAUDE.md` を Read し、次の**旧テンプレの決まった文**が残っているかを見る（文字どおりに探す）:
+
+| 探す文 | 古い理由 |
+|---|---|
+| `スクール標準スタック` | 技術スタック欄が Next.js＋Supabase＋Vercel の1本だけ。v1.33.0 から「案件の公開先に合わせる」2本立て（3期生の道＝Cloudflare が標準／2期生の道＝アーカイブ） |
+| `ソース管理「↑」ボタンを案内する` | push の案内が VS Code のボタンだけ。v1.33.0 から `! git push`（Claude アプリでもターミナルでも同じ手） |
+
+- 見つけたら、**勝手に書き換えない**。`${CLAUDE_PLUGIN_ROOT}/references/claude-md-template.md` の該当の節（「技術スタック」・「git ルール」の push の行）を Read し、見つけた文と新しい文を並べて見せて、「新しい書き方に差し替えますか？」と AskUserQuestion で聞く（選択肢: 「差し替える（おすすめ）」「今のままにする」）
+- 受講生が「差し替える」を選んだときだけ、その節だけを Edit する（ほかの部分・受講生が自分で書き足した部分には触らない）
+- 新しい文はこの setup.md に写さず、毎回テンプレから読む（正本を1つにするため）
+- 見つからなければ何もしない
+- 結果レポートの「CLAUDE.md」の行に「既存（スキップ）／古い文の差し替え: 済み・見送り・なし」を書く
+
 ### 1-6. セキュリティ設定の強化（settings.json deny リスト）
 
 `~/.claude/settings.json` を読み、`permissions.deny` の内容を確認する。
@@ -239,6 +255,84 @@ weekly-checklist.md / design-md-template.md / ui-prohibited-patterns.md / onboar
       "Bash(vercel project remove*)",
       "Bash(vercel alias rm*)",
       "Bash(vercel domains rm*)",
+      "Bash(*wrangler login*)",
+      "Bash(*wrangler logout*)",
+      "Bash(*wrangler delete*)",
+      "Bash(*wrangler d1 delete*)",
+      "Bash(*wrangler d1 time-travel restore*)",
+      "Bash(*wrangler r2 bucket delete*)",
+      "Bash(*wrangler r2 object delete*)",
+      "Bash(*wrangler kv namespace delete*)",
+      "Bash(*wrangler kv key delete*)",
+      "Bash(*wrangler pages project delete*)",
+      "Bash(*wrangler rollback*)",
+      "Bash(*wrangler secret put*)",
+      "Bash(*wrangler secret bulk*)",
+      "Bash(*wrangler secret delete*)",
+      "Bash(*wrangler@latest login*)",
+      "Bash(*wrangler@latest logout*)",
+      "Bash(*wrangler@latest delete*)",
+      "Bash(*wrangler@latest d1 delete*)",
+      "Bash(*wrangler@latest d1 time-travel restore*)",
+      "Bash(*wrangler@latest r2 bucket delete*)",
+      "Bash(*wrangler@latest r2 object delete*)",
+      "Bash(*wrangler@latest kv namespace delete*)",
+      "Bash(*wrangler@latest kv key delete*)",
+      "Bash(*wrangler@latest pages project delete*)",
+      "Bash(*wrangler@latest rollback*)",
+      "Bash(*wrangler@latest secret put*)",
+      "Bash(*wrangler@latest secret bulk*)",
+      "Bash(*wrangler@latest secret delete*)",
+      "Bash(*wrangler@4 login*)",
+      "Bash(*wrangler@4 logout*)",
+      "Bash(*wrangler@4 delete*)",
+      "Bash(*wrangler@4 d1 delete*)",
+      "Bash(*wrangler@4 d1 time-travel restore*)",
+      "Bash(*wrangler@4 r2 bucket delete*)",
+      "Bash(*wrangler@4 r2 object delete*)",
+      "Bash(*wrangler@4 kv namespace delete*)",
+      "Bash(*wrangler@4 kv key delete*)",
+      "Bash(*wrangler@4 pages project delete*)",
+      "Bash(*wrangler@4 rollback*)",
+      "Bash(*wrangler@4 secret put*)",
+      "Bash(*wrangler@4 secret bulk*)",
+      "Bash(*wrangler@4 secret delete*)",
+      "Bash(*wrangler@3 login*)",
+      "Bash(*wrangler@3 logout*)",
+      "Bash(*wrangler@3 delete*)",
+      "Bash(*wrangler@3 d1 delete*)",
+      "Bash(*wrangler@3 d1 time-travel restore*)",
+      "Bash(*wrangler@3 r2 bucket delete*)",
+      "Bash(*wrangler@3 r2 object delete*)",
+      "Bash(*wrangler@3 kv namespace delete*)",
+      "Bash(*wrangler@3 kv key delete*)",
+      "Bash(*wrangler@3 pages project delete*)",
+      "Bash(*wrangler@3 rollback*)",
+      "Bash(*wrangler@3 secret put*)",
+      "Bash(*wrangler@3 secret bulk*)",
+      "Bash(*wrangler@3 secret delete*)",
+      "Bash(*wrangler*deploy *--env prod*)",
+      "Bash(*wrangler*--env prod*deploy)",
+      "Bash(*wrangler*--env prod*deploy *)",
+      "Bash(*wrangler*deploy *--env=prod*)",
+      "Bash(*wrangler*--env=prod*deploy)",
+      "Bash(*wrangler*--env=prod*deploy *)",
+      "Bash(*wrangler*deploy *-e prod*)",
+      "Bash(*wrangler*-e prod*deploy)",
+      "Bash(*wrangler*-e prod*deploy *)",
+      "Bash(*wrangler*d1 execute*--env prod*)",
+      "Bash(*wrangler*--env prod*d1 execute*)",
+      "Bash(*wrangler*d1 execute*--env=prod*)",
+      "Bash(*wrangler*--env=prod*d1 execute*)",
+      "Bash(*wrangler*d1 execute*-e prod*)",
+      "Bash(*wrangler*-e prod*d1 execute*)",
+      "Bash(*wrangler*d1 migrations apply*--env prod*)",
+      "Bash(*wrangler*--env prod*d1 migrations apply*)",
+      "Bash(*wrangler*d1 migrations apply*--env=prod*)",
+      "Bash(*wrangler*--env=prod*d1 migrations apply*)",
+      "Bash(*wrangler*d1 migrations apply*-e prod*)",
+      "Bash(*wrangler*-e prod*d1 migrations apply*)",
+      "Read(**/.dev.vars)",
       "Bash(ncat *)",
       "Bash(socat *)",
       "Bash(openssl s_client *)",
@@ -249,7 +343,6 @@ weekly-checklist.md / design-md-template.md / ui-prohibited-patterns.md / onboar
       "Read(~/.config/gcloud/**)",
       "Read(~/.docker/**)",
       "Read(~/.kube/**)",
-      "Read(~/.azure/**)",
       "Read(~/.pgpass)",
       "Read(~/.my.cnf)",
       "Read(~/.zsh_history)",
@@ -281,7 +374,9 @@ weekly-checklist.md / design-md-template.md / ui-prohibited-patterns.md / onboar
     ],
     "ask": [
       "Bash(rm -rf *)",
-      "Bash(rm -rf */*)"
+      "Bash(rm -rf */*)",
+      "Bash(*wrangler*d1 execute*--remote*)",
+      "Bash(*wrangler*d1 migrations apply*--remote*)"
     ]
   }
 }
@@ -293,8 +388,8 @@ denyリストは大きく4カテゴリ:
 
 1. **ホーム系認証情報のブロック**（`~/.ssh/**` 等） — サプライチェーン攻撃を受けても認証情報を抜かれない
 2. **外部通信コマンドのブロック**（`Bash(curl *)`, `Bash(wget *)`, `Bash(nc *)`） — プロンプトインジェクションでAIが騙されても、情報を外部に送る手段を持たない
-3. **プロジェクト内の機密ファイルのブロック**（`./.env` 等 + `Bash(cat *.env*)` 等） — プロジェクト内のAPIキー・認証情報を Read tool でも Bash 経路でも読めないように二重で塞ぐ。Read(./.env) deny だけだと `Bash(cat .env)` で読まれてしまう公式仕様の穴を、Bash 側 deny で併せて塞ぐ
-4. **破壊的操作のブロック**（`rm -rf`, `git push --force`, `vercel --prod` / `vercel env *` / `vercel rollback` / `vercel rm` 等） — AIがパスミスで全削除したり、force pushで同僚のコミットを消したり、Vercel の本番に誤発射したり、`vercel env pull` で `.env` をローカルに降ろしたりする事故を予防。Vercel CLI の**読み取り系**（`vercel logs` / `vercel inspect` / `vercel ls` / `vercel whoami`）は許可されているため、Claude に本番ログ調査を任せられる（第8回 Vercelデプロイ回で活用）
+3. **プロジェクト内の機密ファイルのブロック**（`./.env` 等 + `Bash(cat *.env*)` 等。3期生の道の `.dev.vars` も v1.33.0〜） — プロジェクト内のAPIキー・認証情報を Read tool でも Bash 経路でも読めないように二重で塞ぐ。Read(./.env) deny だけだと `Bash(cat .env)` で読まれてしまう公式仕様の穴を、Bash 側 deny で併せて塞ぐ
+4. **破壊的操作のブロック**（`rm -rf`, `git push --force`, `vercel --prod` / `vercel env *` / `vercel rollback` / `vercel rm` 等） — AIがパスミスで全削除したり、force pushで同僚のコミットを消したり、Vercel の本番に誤発射したり、`vercel env pull` で `.env` をローカルに降ろしたりする事故を予防。Vercel CLI の**読み取り系**（`vercel logs` / `vercel inspect` / `vercel ls` / `vercel whoami`）は許可されているため、Claude に本番ログ調査を任せられる（2期生の道の第8回 Vercelデプロイ回で活用）。**3期生の道（Cloudflare）では v1.33.0〜** wrangler の危ない命令（login / logout・消す命令・戻す命令・秘密を書く／消す命令・本番の環境 `prod` あての `deploy` / `d1 execute` / `d1 migrations apply`）を止める。試し用の公開（`wrangler deploy --env test`）・手元の DB（`wrangler d1 execute --local`）・ログを見る `wrangler tail` は止めない
 
 処理:
 - 既に全項目あり → 「denyリスト: 設定済み」と報告
@@ -311,6 +406,11 @@ denyリストは大きく4カテゴリ:
 - `rm -rf *` は `ask`（確認プロンプト）。`build/`掃除などの正規用途は残しつつ、パスミスをユーザーが気づける
 - `git push --force` のdenyは main / master 限定。個人のトピックブランチへのforce pushは通常通り可能
 - **shell alias の穴**: deny リストは Claude Code が `Bash` tool を呼ぶ時の**コマンド文字列**で判定する。受講生が `~/.zshrc` 等で `alias c=curl` のように別名定義している場合、Claude が `c http://...` と書くと deny をすり抜けて実行される可能性がある。**プラグイン配布環境では外部通信系コマンドに alias を張らない**運用で回避する
+- **wrangler の止め方（v1.33.0〜）**: 先頭にも `*` を付けた `Bash(*wrangler login*)` の形にしている。止める設定は**命令の文字全体**に照合され、`npx` などは照合の前に外されないため、`wrangler …`・`npx wrangler …`・`npx -y wrangler@latest …`・`pnpm exec wrangler …` のどれでも当たるようにするため。版を付けた書き方（`wrangler@latest login` など）は `wrangler login` の形に当たらないので、`Bash(*wrangler@latest login*)` の形も同じ命令ごとに並べている（番号で版を付けた書き方は `wrangler@4`・`wrangler@3` の形も並べている。`wrangler@4.1.0` のように細かい番号まで付けた書き方は当たらない。`@` のあとを `*` にすると、命令の後ろのコミットの文や SQL の中の言葉にまで当たるため、広げていない）。`*login*` のような広い形は使わない（表やファイルの名前で誤作動する）
+- **本番あて（`--env prod`）の止め方（v1.33.0〜）**: 本番の環境名は `/new-project` の雛形で `prod` に固定している。書き方の違い（`--env prod`・`--env=prod`・`-e prod`）と、`deploy` などの前後どちらに付くかの順番を全部 deny に並べている。それでも次の書き方はすり抜ける穴として受け入れている: 引用符で囲む（`--env "prod"`）・空白を2つ入れる・環境の名前を `prod` 以外にする。だから本番の環境名は変えない。`deploy` は後ろに空白を置いた形（`deploy `）か命令の最後で見ているので、見るだけの `wrangler deployments list --env prod` は止まらない。反対に、手元の DB にあてる `wrangler d1 execute --env prod --local` も止まる。止めすぎの側なので受け入れ、必要なら受講生が自分で打つ
+- **確認画面（ask）にしている命令（v1.33.0〜）**: `--remote` の付いた `wrangler d1 execute`・`wrangler d1 migrations apply` は、本物の D1 を書き換えるので確認画面を出す。`--env test --remote`（試し用の DB）でも確認画面が出るが、それは受け入れている。`--env prod` が付いていれば deny が先に効く
+- **名前で止まることがある**: 止める設定は命令の文字全体で照合されるので、コミットの文や表・ファイルの名前に `wrangler delete` のような言葉が入ると、それだけで止まることがある。止まったら名前や文を変える（`~/.claude/rules/cloudflare-workers.md` にも同じ案内）
+- **Windows の PowerShell 用の deny は配らない（v1.33.0〜・setup の中で足さない）**: PowerShell 用の権限ルールを1本でも settings.json に足すと PowerShell のツールが有効に戻り、Bash 用の deny と Hook が効かない経路ができてしまうため。この setup では PowerShell 用のルールを書かない（受講生の既存の値は消さない）。Windows でこれらの命令が止まるかは確かめていないので、「wrangler の危ない命令は Claude に打たせない」を授業で教える
 - **MCP 経由の穴**: deny は Claude Code の `Bash` tool 呼び出しにしか効かない。Composio 等の MCP サーバーが提供する `REMOTE_BASH_TOOL` や自作 MCP の bash 実行ツールは**別 tool 名なので deny が効かない**。新規 MCP を入れる時はその MCP 固有のツール名で個別 deny が必要
 
 **スキーマ検証のフォールバック手順**:
@@ -324,7 +424,7 @@ denyリストは大きく4カテゴリ:
 ```json
 {
   "permissions": {
-    "defaultMode": "default",
+    "defaultMode": "auto",
     "disableBypassPermissionsMode": "disable"
   }
 }
@@ -332,18 +432,41 @@ denyリストは大きく4カテゴリ:
 
 **意図**:
 
-- **`defaultMode: "default"`**: 権限モードの起動時デフォルトを明示する。未設定でも暗黙デフォルトは `default`（各ツール最初の使用時にプロンプト）だが、何かのタイミングで `acceptEdits` や `bypassPermissions` に書き換わっていた場合に起動時点で気づける。受講生が Shift+Tab でモードをサイクル中にうっかりセッションを閉じても、次回起動で安全なモードに戻る
+- **`defaultMode: "auto"`（v1.33.0〜・自動）**: 起動したときの権限モードを「自動」にする。Claude アプリでも「自動」が最初から選ばれていて、確認の画面で毎回止まらずに進める。危ない命令は 1-6 の deny（止める）と ask（確認画面）で、自動のときもこれまでどおり止める。v1.32.0 までは `"default"`（手動）を全員に書いていたため、アプリで「手動」になり、作業のたびに「自動を既定にしますか？」と聞かれる原因になっていた
 - **`disableBypassPermissionsMode: "disable"`**: `bypassPermissions` モードの有効化を禁止する設定。`--dangerously-skip-permissions` フラグ・`--permission-mode bypassPermissions`・Shift+Tab からの切替がすべて拒否されるようになる。受講生が YouTube 動画等で「`claude --dangerously-skip-permissions` で作業すると捗る」という記事を見て誤発射する事故を防止（bypass モードは `.git`/`.vscode` 以外の保護を全部外すため、プロンプトインジェクションに対してほぼ無防備になる）。どうしても必要な場面では受講生が自覚的にこの設定を外す必要がある
 
-処理:
-- 両方セット済み → 「defaultMode / disableBypassPermissionsMode: 設定済み」と報告
-- 片方 or 両方なし → 不足分を追加し「defaultMode / disableBypassPermissionsMode: 追加」と報告
-- 既存値が異なる（例: 受講生が意図的に `acceptEdits` を設定している場合）→ **上書きしない**。「defaultMode: 既存設定を尊重（<値>）」と報告
-- `disableBypassPermissionsMode` が既に `"disable"` 以外（歴史的にこのキー自体の値は `"disable"` か未設定の2択）の場合は上書きしない
+処理（`defaultMode`）:
+- 値が無い → `"auto"` を書き、「defaultMode: 追加（auto）」と報告
+- 値が `"default"`（v1.32.0 までの setup が全員に書いた値）→ `"auto"` に書き換え、「defaultMode: 更新（default → auto）」と報告。あわせて完走メッセージで受講生に次の1行を伝える:
+  「確認なしで進むモード（自動）にしました。危ない命令はこれまでどおり止まります。戻すときは画面の下のモードから手動を選んでください。」
+- 値が `"auto"` → 「defaultMode: 設定済み（auto）」と報告
+- それ以外の値（`acceptEdits`・`plan` など受講生が選んだ値）→ **上書きしない**。「defaultMode: 既存設定を尊重（<値>）」と報告
+- 自動のモードが使えない環境（プランや組織の設定で選べない等）でも、setup はここで止めずに次へ進む。書いた値は残してよい（起動したときのモードが手動になっていたら、そのまま使ってよいと伝える）
+
+処理（`disableBypassPermissionsMode`）:
+- 値が無い → `"disable"` を追加
+- `"disable"` 以外の値（歴史的にこのキー自体の値は `"disable"` か未設定の2択）の場合は上書きしない
+- 2キーとも設定済みなら「defaultMode / disableBypassPermissionsMode: 設定済み」と報告
 
 **受講生への案内**:
 - `bypassPermissions` が必要になるのは基本的に「隔離された VM・Docker コンテナ・devcontainer」で使うとき。普段のローカル開発では使わない
 - もし使いたくなったら `~/.claude/settings.json` の `disableBypassPermissionsMode` を `"disable"` から外す（削除または値変更）
+
+### 1-6c. 返事の言語（language・v1.33.0〜）
+
+`~/.claude/settings.json` の一番上の階層に `"language": "japanese"` があるか確認する。
+
+```json
+{
+  "language": "japanese"
+}
+```
+
+- **`language` が無い** → 既存設定を保持したまま `"language": "japanese"` を追記。「language: 追加（japanese）」と報告
+- **`"japanese"` で設定済み** → 「language: 設定済み」と報告
+- **ほかの値がある**（受講生が自分で決めた値）→ **消さない・上書きしない**。「language: 既存設定を保持（<値>）」と報告
+
+**意図**: 長い作業の途中で、Claude の返事・途中の報告・質問の画面が英語になることがある。`language` は Claude に「この言語で答える」と伝える設定（強制ではない）。最後の返事が英語になったときは、プラグインの見張り（japanese-guard）が1回だけ日本語に言い直させる。途中の報告や質問の画面に英語が出たら、受講生が「日本語で」と一言送れば戻る。
 
 ### 1-7. sandbox の案内（第1回では任意・参考紹介のみ / v1.18.0〜 必須ステップから除外）
 
@@ -410,7 +533,7 @@ denyリストは大きく4カテゴリ:
 
 `${CLAUDE_PLUGIN_ROOT}/references/agents/security-auditor.md` を `~/.claude/agents/security-auditor.md` に配置する。
 
-このエージェントは OWASP Top 10 / 認証・認可 / JWT / CORS / CSP / 暗号化 / Supabase RLS ポリシー妥当性などを専門とするセキュリティ監査官。**第7回（認証・セキュリティ）と第10回（納品前レビュー）で明示的に呼び出して使う**。
+このエージェントは OWASP Top 10 / 認証・認可 / JWT / CORS / CSP / 暗号化 / Supabase RLS ポリシー妥当性（2期生の道）/ D1 での本人確認の書き方（3期生の道・D1 には RLS が無いので Worker のコードを見る）などを専門とするセキュリティ監査官。**第7回（認証・セキュリティ）と第10回（納品前レビュー）で明示的に呼び出して使う**。
 
 - **初回**: 新規作成
 - **更新時**: 最新版で上書き（ユーザーが手動で書き換えている場合も、プラグイン側の最新を優先。カスタマイズが必要なら別名で保存してもらう方針）
@@ -435,7 +558,7 @@ denyリストは大きく4カテゴリ:
 
 `~/.claude/settings.json` の他の既存設定（`permissions`, `hooks`, `enabledPlugins`, `language`, `sandbox` 等）は絶対に消さないこと。`plansDirectory` キーだけを追記・更新する。
 
-**起動位置の補足**: `"./docs/plans"` はカレントディレクトリ相対だが、**VS Code のターミナルから起動すれば自動的にプロジェクトフォルダがカレントになる**ため、第1回でこの起動方法を案内できれば事故は起きない。完走メッセージでは長文警告を出さない（受講生が混乱するため）。
+**起動位置の補足**: `"./docs/plans"` はカレントディレクトリ相対だが、**Claude アプリでプロジェクトのフォルダを開けば（3期生の道）、または VS Code のターミナルから起動すれば（2期生の道）、自動的にプロジェクトフォルダがカレントになる**ため、第1回でこの起動方法を案内できれば事故は起きない。完走メッセージでは長文警告を出さない（受講生が混乱するため）。
 
 **v1.15.0 の変更理由**: v1.14.x までは `./plans` を推奨していたが、`check-md-creation.js` Hook の許可ディレクトリ（`docs/` 等）に `plans/` が含まれず、Plan Mode で `.md` を新規作成すると Hook にブロックされる自己矛盾があった。v1.15.0 で ① Hook に `plans/` を追加 + ② 推奨値を `./docs/plans` に変更（既存の docs/ に集約） の二重対策で解決。
 
@@ -515,31 +638,35 @@ Claude Code を再起動すると、チャット欄の下にこんな感じで 2
 
 1-1 で確定した `SETUP_MODE` によって、確認結果サマリー（「グローバル設定」セクション）の**後ろに続けるブロックを切り替える**。確認結果サマリー自体は両モード共通でそのまま出す。
 
-- **`SETUP_MODE = 初回` のとき** → 下記テンプレートの **「📌 次にやること（初回）」セクション（手順 1〜7）+ 末尾の【参考】sandbox ブロック**を出力する。このとき**省略・要約・項目の統合・番号の変更・項目の追加を一切せず、7 項目すべてと【参考】ブロックをそのまま出力する**こと。とくに「5. Codex CLI をインストール」「6. Node.js をインストール」「7. Claude Code を再起動」は OS レベルの必須ステップであり、脱落すると受講生が第2回以降で詰む。sandbox は第1回では必須にしないため番号ステップから外し末尾の【参考】ブロックに置いている（省略しないこと）。テンプレートに無いステップ（`/school-starter:check` 等）を足さないこと。
+- **`SETUP_MODE = 初回` のとき** → 下記テンプレートの **「📌 次にやること（初回）」セクション（手順 1〜7）+ 末尾の【参考】sandbox ブロック**を出力する。このとき**省略・要約・項目の統合・番号の変更・項目の追加を一切せず、7 項目すべてと【参考】ブロックをそのまま出力する**こと。とくに「5. Codex CLI をインストール」「6. Node.js をインストール」「7. Claude Code を再起動」は OS レベルのステップであり、脱落すると受講生が第2回以降で詰む（v1.33.0〜 5. は「ターミナルで Codex CLI を使う人だけ」、6. は「3期生の道は公式のインストーラー」の札付きで、どちらの道の人にも分かるように両方を出す。札の付いた片方だけを出さないこと）。sandbox は第1回では必須にしないため番号ステップから外し末尾の【参考】ブロックに置いている（省略しないこと）。テンプレートに無いステップ（`/school-starter:check` 等）を足さないこと。
 - **`SETUP_MODE = 更新` のとき** → 下記テンプレートの **「📌 更新サマリ（更新・再実行）」ブロックだけ**を出力する。**初回専用の手順 1〜7（Homebrew / Codex CLI / Node.js / 再起動 等）と【参考】sandbox ブロックは出力しない**（環境構築は完了済みのため、毎回流すと冗長で受講生の混乱の元になる）。
 
 「報告」は確認結果サマリー部分の話であり、`初回` の次にやることリストを短縮してよいという意味ではない。**初回のフル案内を更新時にも流す／更新時に初回案内を出す、の取り違えをしないこと。**
 
 ```
-## セットアップ結果（v1.32.0）
+## セットアップ結果（v1.33.0）
 
 ### グローバル設定（全プロジェクト共通）
 - rules/env-security.md: 作成 / 更新 / 最新
 - rules/development.md: 作成 / 更新 / 最新
 - rules/test.md: 作成 / 更新 / 最新
 - rules/web-content-security.md: 作成 / 更新 / 最新
-- rules/vercel-deployment.md: 作成 / 更新 / 最新（paths付き：vercel.json/next.config編集時のみ自動ロード）
-- rules/supabase-security.md: 作成 / 更新 / 最新（paths付き：migrations/・*.sql編集時のみ自動ロード）
+- rules/cloudflare-workers.md: 作成 / 更新 / 最新（3期生の道・paths付き：wrangler の設定・プロジェクト直下の migrations/ 編集時のみ自動ロード）
+- rules/vercel-deployment.md: 作成 / 更新 / 最新（2期生の道・paths付き：vercel.json/next.config編集時のみ自動ロード）
+- rules/supabase-security.md: 作成 / 更新 / 最新（2期生の道・paths付き：supabase/ の下・名前に supabase が入ったファイルの編集時のみ自動ロード）
 - docs/design-md-template.md: 作成 / 更新 / 最新（DESIGN.md カタログ + 軽量テンプレート、UI実装時に参照）
 - docs/ui-prohibited-patterns.md: 作成 / 更新 / 最新（AIっぽさ排除チェックリスト、UI実装時に参照）
 - docs/onboarding.md: 作成 / 更新 / 最新（Claude Code 中身の豆知識集、受講生が時間あるときに開く）
 - skills/interview: 作成 / 更新 / 最新
 - commands/clear-prep: 作成 / 更新 / 最新
 - commands/new-project: 作成 / 更新 / 最新
-- CLAUDE.md: 作成 / 既存（スキップ）
+- CLAUDE.md: 作成 / 既存（スキップ）（更新時: 古い文の差し替え 済み / 見送り / なし）
 - settings.json $schema: 追加 / 設定済み
-- denyリスト: 設定済み / N項目追加（Bash経路塞ぎ `cat/grep/head/tail/less/more *.env*` 含む）
-- defaultMode / disableBypassPermissionsMode: 追加 / 設定済み / 既存設定を尊重
+- denyリスト: 設定済み / N項目追加（Bash経路塞ぎ `cat/grep/head/tail/less/more *.env*`・wrangler の危ない命令と本番あて `--env prod` 含む）
+- askリスト: 設定済み / N項目追加（`rm -rf`・`--remote` の付いた wrangler d1 execute / d1 migrations apply）
+- defaultMode: 追加（auto） / 更新（default → auto） / 設定済み（auto） / 既存設定を尊重（<値>）
+- disableBypassPermissionsMode: 追加 / 設定済み
+- language: 追加（japanese） / 設定済み / 既存設定を保持（<値>）
 - sandbox: 第1回では任意。完走メッセージ末尾の【参考】ブロックで紹介のみ（Mac は任意でおすすめ / Windows は WSL2 必要なため後日・必須ステップにはしない）
 - feature-dev プラグイン（内部レビュー用・必須・要セルフインストール）: 利用可能 / 要 `/plugin install`
 - frontend-design プラグイン（UI生成フォールバック用・推奨・要セルフインストール）: 利用可能 / 要 `/plugin install`
@@ -548,6 +675,10 @@ Claude Code を再起動すると、チャット欄の下にこんな感じで 2
 
 ✅ セットアップ完了！
 グローバル設定は今後作成するすべてのプロジェクトに自動で適用されます。
+
+🔁 （1-6b で defaultMode を default → auto に変えたときだけ出す）
+   確認なしで進むモード（自動）にしました。危ない命令はこれまでどおり止まります。
+   戻すときは画面の下のモードから手動を選んでください。
 
 📌 プロジェクト固有のセットアップ（.gitignore / CLAUDE.md / 000_PROJECT_STATUS.md）は
    新規プロジェクトを作るときに `/new-project` で一括処理されます。
@@ -582,6 +713,8 @@ Claude Code を再起動すると、チャット欄の下にこんな感じで 2
 4. /reload-plugins （feature-dev / frontend-design を反映）
 
 📋 受講生環境チェックリスト（M1 / Apple Silicon ユーザー向け・次の 5. に進む前に）
+   ※ Homebrew を使うのは、ターミナルで Codex CLI を使う人だけです。
+     Claude アプリで作る人（3期生の道）は a・b を飛ばして c だけ読み、6. へ進んでください。
 
    M1 Mac 実機検証で「ここで詰まる」と判明した 3 つの罠を、Claude Code に
    質問して事前に潰してから Codex CLI のインストールに進んでください。
@@ -595,6 +728,7 @@ Claude Code を再起動すると、チャット欄の下にこんな感じで 2
         その Mac のメイン管理者に頼んで管理者に昇格してから次へ進んでください。
 
    b. Homebrew インストール: 2 つの罠（パスワード入力 + Next steps）
+      （ターミナルで Codex CLI を使う人だけ）
 
       【罠 1: インストール途中で Password を聞かれる】
         Homebrew のインストール中に「Password:」と表示されます。これは
@@ -623,7 +757,14 @@ Claude Code を再起動すると、チャット欄の下にこんな感じで 2
         （ユーザー名@ホスト名）まで一緒にコピーすると command not found
         になります。コマンド本体だけを選択する習慣をつけてください。
 
-5. Codex CLI をインストール（受講生自身が Claude Code に聞いて自走）
+5. Codex CLI をインストール（ターミナルで Codex CLI を使う人だけ・受講生自身が Claude Code に聞いて自走）
+
+   【3期生の道: Claude アプリで作る人】
+   ここは飛ばしてかまいません。Codex の点検は、Claude アプリの中から
+   Codex の公式プラグインで頼みます。入れ方は Claude に
+   「Codex の公式プラグインを入れたい」と聞けば案内してくれます。
+
+   【ターミナルで Codex CLI を使う人（2期生のアーカイブで作る人など）】
    Claude Code の入力欄に以下を貼り付けてください:
      「ターミナルでCodexを起動させたいからCodex CLIを導入して」
    → Claude が OS を判定し、brew install codex（macOS）/
@@ -636,16 +777,25 @@ Claude Code を再起動すると、チャット欄の下にこんな感じで 2
    ※ 6 エリア構成（中央に Codex CLI 常駐）が最も推奨ですが、まず CLI を試して
      ダメなら拡張機能でという順序
 
-6. Node.js をインストール（要セルフ実行）
-   Codex CLI で Homebrew が入ったので、つづけて Node.js も入れます。
-   Claude Code の入力欄に以下を貼り付けてください:
-     「Node.js を導入して。Homebrew はもう入っています。」
+6. Node.js をインストール（要セルフ実行・全員）
    → Node.js は第2回からのアプリ開発で必須です。さらに school-starter の
      Hook（セキュリティ機能）は Node.js で動くため、ここで入れて初めて
      Hook が正しく働くようになります（Node 導入前は Hook が静かにスキップ
      される設計）。
 
-7. Claude Code を再起動（クリーンな context で次のステップに進むため）
+   【3期生の道: Claude アプリで作る人（Mac も Windows も同じ）】
+   Node.js の公式サイト https://nodejs.org/ja を開き、「LTS」と書かれた
+   インストーラーをダウンロードして、画面の案内どおりに入れます。
+   入れ終わったら Claude アプリを一度終了して開き直し、Claude に
+   「node -v を打って、Node.js が入ったか確かめて」と頼みます。
+   v で始まる番号が出れば成功です。
+
+   【5. で Homebrew と Codex CLI を入れた人】
+   Codex CLI で Homebrew が入ったので、つづけて Node.js も入れます。
+   Claude Code の入力欄に以下を貼り付けてください:
+     「Node.js を導入して。Homebrew はもう入っています。」
+
+7. Claude Code を再起動（Claude アプリの人はアプリを終了して開き直す・クリーンな context で次のステップに進むため）
    ※ ステータスライン（ctx / 5h / 7d）は再起動しなくても /reload-plugins で既に反映されています。
      再起動の真の価値は「会話 context のクリーンスタート」です。
 
@@ -670,9 +820,12 @@ Claude Code を再起動すると、チャット欄の下にこんな感じで 2
 - GitHub CLI: 第4回（Git/GitHub 回）で授業内で導入
 - Codex CLI でつまずいた場合の Q&A: 第2回冒頭でフォローアップ
 
-新しいアプリ開発を始めるときは、フォルダを作って **VS Code でそのフォルダを開き、
-VS Code のターミナル（Ctrl+` または Cmd+J）から `claude` コマンドで Claude Code
-を起動** → 最初に /new-project と入力してください。
+新しいアプリ開発を始めるときは、フォルダを作ってから次のどちらかで開き、
+最初に /new-project と入力してください。
+  ・3期生の道（スクールの標準）: **Claude アプリでそのフォルダを開く**
+  ・2期生のアーカイブで作る人: **VS Code でそのフォルダを開き、
+    VS Code のターミナル（Ctrl+` または Cmd+J）から `claude` コマンドで Claude Code
+    を起動**
 （こうすればプロジェクトフォルダがカレントになり、./docs/plans が正しく機能します）
 
 🔍 設定を自分で確認したくなったら:

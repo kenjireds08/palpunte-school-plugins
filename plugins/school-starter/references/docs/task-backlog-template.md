@@ -23,8 +23,8 @@
 - [ ] 3 段階レビュー実施（**Phase B5 以降は必須・Phase B3-B4 は規模に応じて**）:
   - [ ] ① `@agent-security-auditor`（OWASP / RLS / 認証観点）
   - [ ] ② `/school-starter:review`（feature-dev:code-reviewer 内部レビュー → 5 回ループ）
-  - [ ] ③ Codex 独立レビュー（出力サマリーを別タブにコピペ）
-- [ ] 実機検証（**第 4 のレビュー段階・本番デプロイを伴うタスクは必須**）: ブラウザコンソール / Vercel Function Logs / 実環境での体感品質
+  - [ ] ③ Codex 独立レビュー（Claude の中から Codex の公式プラグインで点検・最大3往復・残りはユーザーに見せる）
+- [ ] 実機検証（**第 4 のレビュー段階・本番デプロイを伴うタスクは必須**）: ブラウザコンソール / 公開先のログ（3期生の道: Workers のログ／2期生の道: Vercel Function Logs）/ 実環境での体感品質
 - [ ] ドキュメント更新: [000_PROJECT_STATUS.md](000_PROJECT_STATUS.md) のチェックボックス + このファイルの状態列を ✅ に
 ```
 
@@ -41,9 +41,22 @@
 | **typo / 1 行修正** | ②のみ（review スキル）でよい | 不要 |
 | **1-2 ファイル変更** | ②＋③（security-auditor は規模次第） | 必要 |
 | **3 ファイル以上 / 認証・RLS・DB スキーマ変更** | **①②③ 全部必須** | 必須 |
-| **本番デプロイを伴う / Vercel 環境変数変更** | **①②③ 全部必須** | **必須**（Vercel Function Logs + ブラウザコンソール） |
+| **本番デプロイを伴う / Vercel 環境変数変更（3期生の道は Cloudflare の Secrets の変更）** | **①②③ 全部必須** | **必須**（Vercel Function Logs または Workers のログ + ブラウザコンソール） |
 
 **Codex 軸予測不能性は文脈単位で発現する** — 触っていないコードでも集約レビューで Medium 級指摘が出ることを実証済み（v1.15.x 開発時の Phase B5 9 タスク連続蓄積）。**「Codex は前タスクで OK だったから今回スキップ」は禁止**。
+
+---
+
+## 🛣️ どちらの道で作るか（v1.33.0〜 2本立て）
+
+T-10・T-11・T-61 は、案件の公開先で中身が変わる。**プロジェクトの CLAUDE.md の「公開先:」の1行**（`/new-project` の技術スタックの質問で書いたもの）を見て、**使わない方の道のタスクはこのファイルと 000_PROJECT_STATUS.md から消す**。
+
+| 公開先 | 使うタスク |
+|---|---|
+| `公開先: cloudflare`（3期生の道・スクールの標準） | 「3期生の道」の札が付いた T-10・T-11・T-61 |
+| `公開先: vercel`（2期生の道・アーカイブ） | 「2期生の道」の札が付いた T-10・T-11・T-12・T-61（今までどおり） |
+
+DB を使わない案件（例: 3期生の1本目のヘアカタログ）は、T-11・T-12 も消す。
 
 ---
 
@@ -51,19 +64,73 @@
 
 | ID | Phase | タスク名 | 状態 | 関連ファイル |
 |----|-------|---------|------|------------|
-| T-10 | B3 | Next.js セットアップ | ⬜ | - |
-| T-11 | B3 | Supabase プロジェクト作成 | ⬜ | [DB 設計]({NNN}_db_schema.md) |
-| T-12 | B3 | マイグレーション実行 | ⬜ | [DB 設計]({NNN}_db_schema.md) |
+| T-10 | B3 | 【3期生の道】Cloudflare Workers の土台づくり | ⬜ | - |
+| T-11 | B3 | 【3期生の道】D1（データベース）の作成 | ⬜ | [DB 設計]({NNN}_db_schema.md) |
+| T-10 | B3 | 【2期生の道】Next.js セットアップ | ⬜ | - |
+| T-11 | B3 | 【2期生の道】Supabase プロジェクト作成 | ⬜ | [DB 設計]({NNN}_db_schema.md) |
+| T-12 | B3 | 【2期生の道】マイグレーション実行 | ⬜ | [DB 設計]({NNN}_db_schema.md) |
 | T-20 | B4 | LP 実装 | ⬜ | - |
 | T-21 | B4 | 認証画面 | ⬜ | [セキュリティ]({NNN}_security_design.md) |
 | T-50 | B6 | 予約完了メール送信 | ⬜ | [API 設計]({NNN}_api_design.md) |
+| T-60 | B7 | DoD チェックリスト消化 | ⬜ | - |
+| T-61 | B7 | 【3期生の道】Cloudflare で本番公開 | ⬜ | - |
+| T-61 | B7 | 【2期生の道】Vercel デプロイ | ⬜ | - |
 | ... | ... | ... | ... | ... |
 
 ---
 
 ## Phase B3: 環境構築
 
+### T-10: Cloudflare Workers の土台づくり（3期生の道）
+
+**目的**: モックアップ（HTML・CSS・JavaScript）を Cloudflare Workers で配る土台を作る
+
+**依存**: なし
+
+**作業手順**:
+1. `/new-project` が作った `wrangler.jsonc` を確かめる（試し用の環境 `test` と本番の環境 `prod` が分かれている・`prod` は `"preview_urls": false`。**本番の環境名 `prod` は変えない**）
+2. wrangler を入れる（`npm install -D wrangler`）
+3. 手元で動かす（`npx wrangler dev`）。ブラウザで画面が出るか確かめる
+4. 秘密の値が要るときは `.dev.vars`（git に入れない）に置き、見本の `.dev.vars.example`（ダミーの値）を git に入れる
+
+**完了条件 (DoD)**:
+- [ ] `npx wrangler dev` でブラウザにモックアップの画面が表示される
+- [ ] `mockups/` `CLAUDE.md` 等の既存ファイルが残っている
+- [ ] `.gitignore` に `.dev.vars`・`.dev.vars.*`・`.wrangler/` が入っている（`!.dev.vars.example` で見本だけは入れる）
+- [ ] 設定ファイルの `vars` に秘密の値が書かれていない
+
+**関連リンク**:
+- PROJECT_STATUS: [Phase B3](000_PROJECT_STATUS.md#phase-b3-環境構築)
+- 決まり: `~/.claude/rules/cloudflare-workers.md`
+
+---
+
+### T-11: D1（データベース）の作成（3期生の道）
+
+**目的**: データを置く D1 を、試し用と本番用に分けて用意する
+
+**依存**: T-10 完了
+
+**作業手順**:
+1. D1 を2つ作る（試し用 `<案件名>-test`・本番用 `<案件名>-prod`）。作る命令は Claude が手順を案内して**人が打つ**。作ったときに出る番号（database_id）を `wrangler.jsonc` のそれぞれの環境に書く
+2. 表を作る SQL を、プロジェクト直下の `migrations/` に番号つきのファイルで置く（[DB 設計]({NNN}_db_schema.md) を参照）
+3. 手元の D1 に流して確かめる（`--local`）。試し用の D1 には `--env test --remote` で流す（確認の画面が出る）
+4. **本番の D1（`--env prod`）に流すのは人が打つ**（`/school-starter:setup` の止める設定で Claude からは止めてある）
+
+**完了条件 (DoD)**:
+- [ ] 手元の D1 に全部の表がある
+- [ ] SQL は `prepare("... ?").bind(値)` の形で値を渡している（文字のつなぎ合わせをしない）
+- [ ] D1 には Supabase の RLS のような見張りが**無い**ので、「別の人でログインして、他人のデータが見えないか」を Worker のコードで確かめる手順を [セキュリティ]({NNN}_security_design.md) に書いた
+
+**関連リンク**:
+- PROJECT_STATUS: [Phase B3](000_PROJECT_STATUS.md#phase-b3-環境構築)
+- DB 設計: [{NNN}_db_schema.md]({NNN}_db_schema.md)
+
+---
+
 ### T-10: Next.js プロジェクトセットアップ
+
+**道**: 2期生の道（アーカイブ: Next.js＋Supabase＋Vercel で作るとき）
 
 **目的**: モックアップを Next.js 16 に移植する土台作り
 
@@ -87,6 +154,8 @@
 
 ### T-11: Supabase プロジェクト作成
 
+**道**: 2期生の道（アーカイブ）
+
 **目的**: DB と認証の土台を準備
 
 **依存**: T-10 完了
@@ -109,6 +178,8 @@
 ---
 
 ### T-12: マイグレーション実行
+
+**道**: 2期生の道（アーカイブ）。3期生の道では T-11 の中で D1 に表を作る
 
 **目的**: 要件定義通りのテーブル群を作成
 
@@ -190,7 +261,7 @@
 **依存**: T-11, T-12, T-21 完了
 
 **作業手順**:
-1. `RESEND_API_KEY` を Vercel 環境変数に設定（Sensitive ON）
+1. `RESEND_API_KEY` を Vercel 環境変数に設定（Sensitive ON）（3期生の道は Cloudflare の Secrets に置く。`wrangler secret put` は人が打つ）
 2. Server Action から outbox テーブルに INSERT
 3. Resend SDK で送信 → outbox status を `sent` に
 4. リトライ処理（送信失敗時は `failed` で再キュー）
@@ -223,7 +294,33 @@
 
 ---
 
+### T-61: Cloudflare で本番公開（3期生の道）
+
+**目的**: 本番の環境（`prod`）で公開する
+
+**依存**: T-60 完了
+
+**作業手順**:
+1. Cloudflare の画面で、Worker と GitHub のリポジトリをつなぐ（**トークンや鍵が映る画面の手前で「録画・スクショに撮らない／チャットに貼らない」**）
+2. 本番の秘密の値を Cloudflare の Secrets に置く（`wrangler secret put` は**人が打つ**。設定ファイルの `vars` には書かない）
+3. 本番の D1 に表を作る（`--env prod` の `d1 migrations apply` は**人が打つ**）
+4. 本番の公開は、人が `--env prod` で打つか、GitHub の release の枝に入れたときの自動公開に任せる（main の CI が緑になってから）
+
+**完了条件 (DoD)**:
+- [ ] 本番 URL でアプリが動く
+- [ ] 秘密の値は Cloudflare の Secrets にあり、設定ファイルの `vars` に無い
+- [ ] 本番の環境は `"preview_urls": false`（試しの URL から本番のデータに触れない）
+- [ ] 試し用の環境（`test`）も動く
+
+**関連リンク**:
+- セキュリティ: [{NNN}_security_design.md]({NNN}_security_design.md)（秘密の置き場）
+- 決まり: `~/.claude/rules/cloudflare-workers.md`
+
+---
+
 ### T-61: Vercel デプロイ
+
+**道**: 2期生の道（アーカイブ）
 
 **目的**: 本番環境へデプロイ
 

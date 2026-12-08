@@ -19,11 +19,12 @@
 - **根本原因**: なぜこのエラーが起きたか（1行）
 
 ## カテゴリ一覧
+- [Cloudflare] - Workers、D1、R2、wrangler、Secrets、公開（3期生の道）
 - [Next.js] - ビルド、ルーティング、SSR/RSC関連
 - [Supabase] - RLS、Auth、Edge Functions、マイグレーション
 - [TypeScript] - 型エラー、設定、互換性
 - [Tailwind/CSS] - スタイリング、レスポンシブ
-- [Git/Deploy] - Vercel、GitHub Actions、デプロイ
+- [Git/Deploy] - Vercel、Cloudflare の自動公開、GitHub Actions、デプロイ
 - [API連携] - 外部API、認証、レート制限
 - [npm/依存関係] - パッケージ競合、バージョン不整合
 - [Claude Code] - MCP、Skills、Hooks、設定

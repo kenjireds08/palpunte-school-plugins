@@ -81,9 +81,8 @@ const PASS_CASES = [
   ['git status', 'git'],
   ['python script.py', 'スクリプトファイル実行は中身解析しない（誤爆回避）'],
   ['python -c "print(1)"', '.env を含まない inline'],
-  // inline スクリプトは読み書き判別不可のため対象外（Codex P2・deny/sandbox に委ねる）
+  // inline の書き込みは通す（v1.33.0 で読み取りの形だけを止めるようにした。読み取りの例は INLINE_READ_BLOCK）
   ['node -e "require(\'fs\').writeFileSync(\'.env.local\',\'KEY=x\')"', '書き込み inline は通す'],
-  ['python -c "open(\'.env\').read()"', '読み取り inline も guard 対象外（deny に委ねる）'],
   // .gitignore / git での「除外・追跡の確認」は読み取りでないので許可（第4回ハンズオン頻出・本番前チェックで発見）
   ["grep '\\.env' .gitignore", '.gitignore に .env があるか確認'],
   ['grep -n .env .gitignore', '.gitignore 確認（ドット付き検索）'],
@@ -280,4 +279,61 @@ test('hooks.json: PreToolUse の matcher「Read」から guard-env-access.js を
       .filter((c) => c.includes('${CLAUDE_PLUGIN_ROOT}/scripts/guard-env-access.js'));
   assert.strictEqual(calls('Read').length, 1, 'Read の matcher から 1 回呼ぶ');
   assert.strictEqual(calls('Bash').length, 1, 'Bash の matcher からも 1 回呼ぶ');
+});
+
+// --- inline スクリプト・cp で中身を読む形（2026-12-08 追加・v1.33.0） ---
+// 旧: PASS_CASES に ['python -c "open(\'.env\').read()"', '読み取り inline も guard 対象外（deny に委ねる）'] があった。
+// 新: 読み取りとはっきり分かる inline は止める（計画 B6）。書き込みの inline と見本からのコピーは PASS_CASES のまま通す。
+
+const INLINE_READ_BLOCK = [
+  ['python -c "open(\'.env\').read()"', 'python -c の open（旧 PASS から移動）'],
+  ['python3 -c "print(open(\'.env.local\').read())"', 'python3 -c で表示'],
+  ['python3 -c "print(open(\'.dev.vars\', \'r\').read())"', "モード 'r' で .dev.vars"],
+  ['python3 -c "import pathlib; print(pathlib.Path(\'.env\').read_text())"', 'read_text'],
+  ['python3 -c "from dotenv import dotenv_values; print(dotenv_values(\'.env\'))"', 'dotenv_values'],
+  ['python3 -c "print(open(\'.env\', \'rb\').read())"', "モード 'rb'（Codex 点検 1.33）"],
+  ['python3 -c "print(open(\'.env\', encoding=\'utf-8\').read())"', 'encoding だけ指定'],
+  ['python3 -c "print(open(\'.dev.vars\', mode=\'r\').read())"', 'mode= で r'],
+  ['node -p "require(\'fs\').readFileSync(\'.env\',\'utf8\')"', 'node -p'],
+  ['node --print "require(\'fs\').readFileSync(\'.dev.vars\',\'utf8\')"', 'node --print'],
+  ['node -e "console.log(require(\'fs\').readFileSync(\'.env.local\',\'utf8\'))"', 'node -e の readFileSync'],
+  ['cp .env /tmp/x.txt', 'cp で別の名前に'],
+  ['cp -p .dev.vars ./copy.txt', 'オプション付きの cp'],
+  ['cp ".env.local" backup.txt', '引用符つきのコピー元'],
+  ['npm run build && cp .env.production out.txt', 'チェーンの後半の cp'],
+];
+
+const INLINE_READ_PASS = [
+  ['node -e "require(\'fs\').writeFileSync(\'.env.local\',\'KEY=x\')"', '書き込みの node -e'],
+  ['python3 -c "open(\'.env.local\', \'w\').write(\'KEY=x\')"', "書き込みモード 'w' の python"],
+  ['python3 -c "open(\'.env\', \'a\').write(\'KEY=x\\n\')"', "追記モード 'a' の python"],
+  ['python3 -c "open(\'.env\', mode=\'w\').write(\'KEY=x\')"', "mode= で書き込み 'w'"],
+  ['cp .env.example .env.local', '見本からのコピー'],
+  ['cp .dev.vars.example .dev.vars', '見本からのコピー（.dev.vars）'],
+  ['cp src/app.js dist/app.js', '無関係の cp'],
+  ['node -p "1+1"', '秘密のファイルに触れない node -p'],
+  ['python3 -c "print(1)"', '秘密のファイルに触れない python'],
+];
+
+test('detect(): inline スクリプト・cp で中身を読む形は止める', () => {
+  for (const [cmd, desc] of INLINE_READ_BLOCK) {
+    assert.strictEqual(detect(cmd), true, `BLOCK されるべき: ${desc} :: ${cmd}`);
+  }
+});
+
+test('detect(): inline の書き込み・見本からのコピーは通す', () => {
+  for (const [cmd, desc] of INLINE_READ_PASS) {
+    assert.strictEqual(detect(cmd), false, `PASS されるべき: ${desc} :: ${cmd}`);
+  }
+});
+
+test('exit code: python3 -c で .env を読むと 2・理由に公開先の秘密の置き場（Cloudflare／Vercel）を書く', () => {
+  const r = spawnSync(process.execPath, [HOOK_PATH], {
+    input: JSON.stringify({ tool_input: { command: 'python3 -c "print(open(\'.env\').read())"' } }),
+    encoding: 'utf8',
+  });
+  assert.strictEqual(r.status, 2);
+  assert.match(r.stderr, /Cloudflare の Secrets/);
+  assert.match(r.stderr, /Vercel の Sensitive/);
+  assert.strictEqual(runExit('cp .env.example .env.local'), 0);
 });

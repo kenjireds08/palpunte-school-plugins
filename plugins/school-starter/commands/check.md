@@ -17,7 +17,11 @@ allowed-tools: Bash, Read, Glob, Grep
 ### コード品質
 1. `npm run lint` が通るか（package.json にあれば）
 2. `npm run typecheck` が通るか（同上）
-3. `npm run build` が通るか（同上）
+3. `npm run build` が通るか（同上。**ユーザーが「ビルドも見て」と頼んだときだけ回す**）
+
+**このチェックの中で守ること（v1.33.0〜）**:
+- `npm ci`・`npm install`・`npm run build` を**自分の判断で回さない**。時間がかかり、手元の依存や作業用のファイルを書き換えてしまうため。ビルドは頼まれていなければ「スキップ（頼まれたら回します）」と報告する。依存が入っていない（`node_modules` が無い）ときは入れ直さず、lint・型チェックも「スキップ（依存が未インストール）」と報告する
+- `/tmp` やプロジェクトの外にログを書かない。コマンドの出力はそのまま読んで、結果だけを報告する
 
 ### Git
 1. コミットされていない変更があるか
@@ -41,7 +45,7 @@ allowed-tools: Bash, Read, Glob, Grep
 ### コード品質
 - lint: OK/NG/スキップ
 - 型チェック: OK/NG/スキップ
-- ビルド: OK/NG/スキップ
+- ビルド: OK/NG/スキップ（頼まれたら回します）
 
 ### Git
 - 未コミット変更: あり/なし
@@ -58,7 +62,7 @@ allowed-tools: Bash, Read, Glob, Grep
 | 項目 | OK の意味 | NG の意味・対応 |
 |------|-----------|----------------|
 | `.gitignore` に `.env*` | `.env` 系が git 管理外 | **即対応**: `.gitignore` に `.env*` を追記。既にコミット済みなら `git rm --cached .env*` |
-| ハードコードされたキー | `service_role` / API key がコード内に直書きされていない | **即対応**: そのキーを `.env.local` に移動。既に GitHub に push 済みの場合はキーを **ローテート**（新しい値を発行して古いものを無効化） |
+| ハードコードされたキー | `service_role` / API key がコード内に直書きされていない | **即対応**: そのキーを `.env.local` に移動（3期生の道は `.dev.vars`、本番は Cloudflare の Secrets）。既に GitHub に push 済みの場合はキーを **ローテート**（新しい値を発行して古いものを無効化） |
 | deny リスト | `~/.claude/settings.json` の deny に `~/.ssh/**` 等の基本項目あり | **対応**: `/school-starter:setup` を再実行して最新 deny リストを適用 |
 | sandbox | ファイルから状態を検出できない仕様（Claude Code は settings.json に書かない）。`/sandbox` 実行時に `✓ Sandbox enabled` を見ていればOK | **対応**: 未確認なら `/sandbox` を実行（既に有効でも冪等＝3択UIが出るだけで害なし）。コードレビュー運用はこれ前提で設計されている |
 | lint / 型 / ビルド | エラー 0 件 | **即対応**: エラーメッセージを Claude に貼り付けて「これを直して」と依頼。テスト・lint の設定自体を緩めない（`~/.claude/rules/test.md` 参照） |

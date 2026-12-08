@@ -53,11 +53,15 @@ completed_tasks: 0
 
 ## 全体進捗
 
+> T-10・T-11・T-61 は案件の公開先で中身が変わる（v1.33.0〜 2本立て）。プロジェクトの CLAUDE.md の「公開先:」の1行を見て、**使わない方の道の行は消す**（DB を使わない案件は T-11・T-12 も消す）。
+
 ### Phase B3: 環境構築 (0/N)
 
-- [ ] T-10: Next.js プロジェクトセットアップ → [詳細]({NNN}_task_backlog.md#t-10)
-- [ ] T-11: Supabase プロジェクト作成 → [詳細]({NNN}_task_backlog.md#t-11)
-- [ ] T-12: マイグレーション実行 → [詳細]({NNN}_task_backlog.md#t-12) → [DB 設計]({NNN}_db_schema.md)
+- [ ] T-10: 【3期生の道】Cloudflare Workers の土台づくり → [詳細]({NNN}_task_backlog.md#t-10)
+- [ ] T-11: 【3期生の道】D1（データベース）の作成 → [詳細]({NNN}_task_backlog.md#t-11) → [DB 設計]({NNN}_db_schema.md)
+- [ ] T-10: 【2期生の道】Next.js プロジェクトセットアップ → [詳細]({NNN}_task_backlog.md#t-10)
+- [ ] T-11: 【2期生の道】Supabase プロジェクト作成 → [詳細]({NNN}_task_backlog.md#t-11)
+- [ ] T-12: 【2期生の道】マイグレーション実行 → [詳細]({NNN}_task_backlog.md#t-12) → [DB 設計]({NNN}_db_schema.md)
 - [ ] ...
 
 ### Phase B4: 顧客側機能 (0/N)
@@ -79,7 +83,8 @@ completed_tasks: 0
 ### Phase B7: 受入 + デプロイ (0/N)
 
 - [ ] T-60: DoD チェックリスト消化 → [詳細]({NNN}_task_backlog.md#t-60)
-- [ ] T-61: Vercel デプロイ → [詳細]({NNN}_task_backlog.md#t-61)
+- [ ] T-61: 【3期生の道】Cloudflare で本番公開 → [詳細]({NNN}_task_backlog.md#t-61)
+- [ ] T-61: 【2期生の道】Vercel デプロイ → [詳細]({NNN}_task_backlog.md#t-61)
 - [ ] ...
 
 ---

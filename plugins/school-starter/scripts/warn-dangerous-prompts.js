@@ -68,7 +68,7 @@ process.stdin.on('end', () => {
       regex:
         /(\.env|api[_\s-]*key|secret[_\s-]*key|service[_\s-]*role)[^。\n]*?(見せて|見たい|表示|教えて|出して|読ん|出力|print|show|display|cat)/u,
       message:
-        'IMPORTANT: 受講生の発話に「.env / API キー / secret / service_role を表示・出力させる」依頼パターンを検知しました。env-security.md ルール厳守: 値そのものはチャットに出さない（存在確認のみ OK）。受講生に「Vercel Sensitive ON か確認」「ローカル .env.local の存在確認だけにするか」を案内してください。',
+        'IMPORTANT: 受講生の発話に「.env / API キー / secret / service_role を表示・出力させる」依頼パターンを検知しました。env-security.md ルール厳守: 値そのものはチャットに出さない（存在確認のみ OK）。受講生に「公開先の秘密の置き場（Cloudflare の Secrets／Vercel の Sensitive）に入っているかを画面で確認する」「手元の .env.local・.dev.vars は存在確認だけにする」を案内してください（案件の公開先に合わせる）。',
       // 「.env が表示されちゃダメ」のような否定文脈はスキップ / 「.env の値を教えて」のような疑問形でも警告は出す（実害が大きいため質問でも警告）
       skipOnNegation: true,
       skipOnQuestion: false,

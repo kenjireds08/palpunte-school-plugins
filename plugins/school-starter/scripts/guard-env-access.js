@@ -23,8 +23,9 @@
  *   - 書き込み（echo >> .env）/ コピー（cp .env.example .env.local）/ 一覧（ls .env*）は対象外。
  *     値の漏洩に直結する「中身を読む」操作だけに絞る。
  *   - inline スクリプト（python -c / node -e 等）は読み取りと書き込み（writeFileSync('.env.local')）を
- *     コマンド文字列から判別できず、正規の .env 生成まで誤爆するため対象外。inline 経由の読み取りは
- *     permissions.deny（Bash(* .env*)）と sandbox に委ねる（Codex レビュー P2 指摘で除外・2026-06-14）。
+ *     コマンド文字列から判別しにくく、正規の .env 生成まで誤爆するため、2026-06-14 は対象外にした（Codex レビュー P2）。
+ *     2026-12-08（v1.33.0）: 読み取りとはっきり分かる形（node -p・node -e の readFileSync・python -c の open/read_text）
+ *     と、コピー元が秘密のファイルの cp だけを足した（detectInlineOrCopy）。書き込みと見本からのコピーは今までどおり通す。
  *
  * 仕様:
  *   - stdin に PreToolUse の JSON が来る。tool_input.command を検査。
@@ -100,10 +101,38 @@ const READ_PATTERNS = [
 const IGNORE_CHECK_CONTEXT =
   /(\.gitignore|git\s+check-ignore|git\s+ls-files|git\s+status|git\s+diff|git\s+log)/i;
 
+// --- inline スクリプト・cp で中身を読む形（2026-12-08 追加・v1.33.0） ---
+// 練習で、cat 系を止めても python3 -c / node -p / cp で .env・.dev.vars が読める穴が見つかった。
+// 正規の書き込み（node -e "...writeFileSync('.env.local')"）や見本からのコピー（cp .env.example .env.local）は
+// 今までどおり通すため、「読む」とはっきり分かる形だけに絞る:
+//   - node -p / --print: 結果をそのまま画面に出す。秘密のファイルに触れていれば読み取り
+//   - node -e / --eval: readFileSync / readFile / createReadStream / loadEnvFile で読むとき
+//   - python -c: open('<秘密>')（モード無し・'r'・'rb'・encoding だけ指定など、書き込みの 'w' 'a' 'x' 以外）・read_text・dotenv で読むとき（'w' 'a' での書き込みは通す）
+//   - cp: コピー元が秘密のファイル（コピー先は自由に開けてしまう）
+const NODE_PRINT_RE = /\bnode(?:\.exe)?\s+(?:[^|;&]*\s)?(?:-p|--print)\b/i;
+const NODE_EVAL_READ_RE =
+  /\bnode(?:\.exe)?\s+(?:[^|;&]*\s)?(?:-e|--eval)\b[^|;&]*\b(?:readFileSync|readFile|createReadStream|loadEnvFile)\b/i;
+const PY_INLINE_RE = /\bpython[0-9.]*(?:\.exe)?\s+(?:-\w+\s+)*-c\b/i;
+const PY_READ_RE = new RegExp(
+  String.raw`open\(\s*['"][^'"]*` + SECRET_FILE + String.raw`[^'"]*['"](?!\s*,\s*(?:mode\s*=\s*)?['"][wax])|read_text|read_bytes|dotenv_values|load_dotenv`,
+  'i'
+);
+// cp の後ろの「オプションでない最初の引数」＝コピー元
+const CP_SOURCE_RE = /(?:^|[;&|(]\s*|\s)cp\s+(?:-[^\s]+\s+)*(['"]?)([^\s'"]+)\1/gi;
+
+function detectInlineOrCopy(cmd) {
+  if (PY_INLINE_RE.test(cmd) && PY_READ_RE.test(cmd)) return true;
+  if (NODE_PRINT_RE.test(cmd) || NODE_EVAL_READ_RE.test(cmd)) return true;
+  for (const m of cmd.matchAll(CP_SOURCE_RE)) {
+    if (isSecretFilePath(m[2])) return true;
+  }
+  return false;
+}
+
 function detect(cmd) {
   if (IGNORE_CHECK_CONTEXT.test(cmd)) return false; // 除外・追跡の確認は許可
   if (!hasSecretEnvRef(cmd)) return false; // .env.example だけ等は許可
-  return READ_PATTERNS.some((p) => p.test(cmd));
+  return READ_PATTERNS.some((p) => p.test(cmd)) || detectInlineOrCopy(cmd);
 }
 
 // 環境変数の値を丸ごと画面に出すコマンド（2026-11-08 追加）
@@ -123,7 +152,7 @@ function detectEnvDump(cmd) {
 }
 
 // テストから直接呼べるよう export（Hook 実行時は module.parent が無い）
-module.exports = { detect, hasSecretEnvRef, detectEnvDump, isSecretFilePath };
+module.exports = { detect, hasSecretEnvRef, detectEnvDump, isSecretFilePath, detectInlineOrCopy };
 
 if (require.main === module) {
   let data = '';
@@ -148,8 +177,9 @@ if (require.main === module) {
         console.error(
           '[Hook] BLOCKED: .env 系シークレットファイルを読み取るコマンドを検出しました。' +
             '.env / .env.local / .dev.vars 等の中身は API キー・認証情報を含むため読み取りを拒否します。' +
+            'python3 -c / node -p / cp で中身を取り出す形も同じに止めます。' +
             '値の確認が必要なら「ファイルが存在するか」だけを確認する（中身は開かない）か、' +
-            'Vercel など本番側の環境変数で管理してください。'
+            '公開先の秘密の置き場（Cloudflare の Secrets／Vercel の Sensitive な環境変数）で管理してください。'
         );
         playAlertSound();
         process.exit(2); // blocking

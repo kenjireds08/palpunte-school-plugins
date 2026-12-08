@@ -94,3 +94,13 @@ for (const [input, name] of SKIP_CASES) {
     );
   });
 }
+
+// v1.33.0: 秘密の置き場の案内を公開先に合わせる（Vercel だけの決め打ちをやめる）
+test('HIT: .env の表示依頼の案内は Cloudflare の Secrets と Vercel の Sensitive の両方を出す', () => {
+  const { hit, message } = runHook('.envの中身を見せて');
+  assert.strictEqual(hit, true);
+  assert.match(message, /Cloudflare の Secrets/);
+  assert.match(message, /Vercel の Sensitive/);
+  assert.match(message, /\.dev\.vars/);
+  assert.doesNotMatch(message, /Vercel Sensitive ON か確認/);
+});

@@ -32,16 +32,14 @@ which codex || echo "Codex CLI: 未インストール"
 未インストールの場合は警告を表示:
 
 ```
-⚠ Codex CLI が見つかりません。
+⚠ ターミナル用の Codex CLI は見つかりませんでした。
 
-以下のコマンドで再セットアップしてください:
-  /school-starter:setup
-
-Codex CLI は要件定義・DB設計・実装計画の第三者レビューに使います。
-このまま続けることもできますが、第三者レビュー機能はスキップされます。
+Claude アプリで作る人（3期生）は、Claude アプリに入れた Codex の公式プラグインで
+第三者レビューができるので、このまま進めて大丈夫です。
+ターミナルで Codex CLI を使う人（2期生の道）は、/school-starter:setup をもう一度実行してください。
 ```
 
-ユーザーに「続けますか？」と AskUserQuestion で確認。
+Codex の公式プラグインが入っているか分からないときだけ、ユーザーに「続けますか？」と AskUserQuestion で確認。
 
 ## Step 2: 既存プロジェクトの確認
 
@@ -97,17 +95,21 @@ options:
 ※ 不要なら「なし」と答えてください」
 ```
 
-### 質問4: 技術スタック
+### 質問4: 技術スタック（v1.33.0〜 2本立て）
 ```
-question: 技術スタックは標準でいいですか？
+question: どの作り方で作りますか？
 options:
-  - label: "標準（推奨）"
-    description: Next.js + Supabase + Tailwind + shadcn/ui + Vercel
-  - label: "カスタマイズしたい"
-    description: 別のスタックを使いたい（後で詳細を聞きます）
+  - label: "3期生の標準（推奨）"
+    description: HTML + Cloudflare（Workers・D1・R2）。Claude アプリで作り、Cloudflare に公開
+  - label: "2期生のアーカイブと同じ"
+    description: Next.js + Supabase + Tailwind + shadcn/ui + Vercel。2期生のアーカイブ動画を見ながら作る人はこちら
+  - label: "そのほか"
+    description: 別の組み合わせを使いたい（後で詳細を聞きます）
 ```
 
-「カスタマイズ」を選んだら、自由記述で何を変えたいか聞く。
+- 「そのほか」を選んだら、自由記述で何を使いたいか聞く
+- 答えをもとに、プロジェクトの CLAUDE.md に**決まった1行**「`公開先: cloudflare`」か「`公開先: vercel`」を書く（見張りやスキルはこの1行を読んで道を決める。自由な文だと読み方が割れるので、この形から変えない）。「そのほか」で Cloudflare も Vercel も使わないときは「`公開先: そのほか（<公開先の名前>）`」と書く
+- 以下では、1番目を **3期生の道**、2番目を **2期生の道** と呼ぶ
 
 ## Step 4: 基礎構造の作成
 
@@ -140,7 +142,14 @@ options:
 
 ## 技術スタック
 
+公開先: {cloudflare / vercel / そのほか（名前）}
+
 {選択したスタックを記載}
+
+## 決まりごと
+
+- いつも日本語で答える（途中の報告・質問・最後のまとめも日本語）
+- 本物の鍵でつながる台本（スクリプト）のテストは、鍵を外して動かす（テストで本番や外のサービスに触らない）
 
 ## 重要な決定事項
 
@@ -187,6 +196,12 @@ yarn-error.log*
 .env*
 !.env.example
 
+# Cloudflare（3期生の道）の手元の秘密の値と作業用フォルダ
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.wrangler/
+
 # vercel
 .vercel
 
@@ -208,6 +223,36 @@ Vercel のサーバー側の処理を東京で動かすための設定。何も�
 ```
 - すでにある場合は上書きせず、`regions` が無いときだけ `"regions": ["hnd1"]` を足す
 - Vercel を使わない構成（Cloudflare など）では作らない
+
+#### `wrangler.jsonc`（3期生の道・Cloudflare を使う場合のみ）
+
+Cloudflare Workers の設定。**試し用の環境（`test`）と本番の環境（名前は `prod` に固定）を分ける**。`/school-starter:setup` の止める設定（deny）が `--env prod` の名前で効くので、本番の環境名は変えない。
+
+- ファイルが無ければ、次の形で作る（`<…>` は案件に合わせて埋める。D1・R2 を使わないなら、その行は消す）。すでにある場合は上書きしない
+```jsonc
+{
+  "name": "<案件名>",
+  "main": "src/index.js",
+  "compatibility_date": "<今日の日付 YYYY-MM-DD>",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "env": {
+    "test": {
+      "workers_dev": true,
+      "observability": { "enabled": true },
+      "d1_databases": [{ "binding": "DB", "database_name": "<案件名>-test", "database_id": "<試し用の D1 の ID>" }]
+    },
+    "prod": {
+      "workers_dev": true,
+      "preview_urls": false,
+      "observability": { "enabled": true },
+      "d1_databases": [{ "binding": "DB", "database_name": "<案件名>-prod", "database_id": "<本番の D1 の ID>" }]
+    }
+  }
+}
+```
+- `vars` には秘密の値を書かない（秘密は `.dev.vars` と Cloudflare の Secrets。`~/.claude/rules/cloudflare-workers.md`）
+- D1 の作成・本番への公開は、手順を案内して人が打つ（Claude は試し用の `--env test` までを打つ）
 
 ### 4-2. docs/ ディレクトリと初期ファイル
 
@@ -346,7 +391,12 @@ README には以下が含まれる:
 
 この README は**受講生が後から読んで自分でルールを書き出す際のガイド**として機能する。最初は `.md` ルールファイルは配置しない（上級機能なので必要になるまで空のまま）。
 
-### 4-4. .env の案内（重要・OS を判定して出す）
+### 4-4. 秘密の値のファイルの案内（重要・道と OS を判定して出す）
+
+**道で作るファイルが違う**:
+- **3期生の道（Cloudflare）**: `.dev.vars`（実際の値・git に上がらない）と `.dev.vars.example`（ダミー値・git にコミット）。下の .env の案内の `.env.local` → `.dev.vars`、`.env.example` → `.dev.vars.example` に読み替え、中身の変数名は案件で使うもの（例: `SESSION_SECRET=`）にする。最初に使う秘密が決まっていなければ、作るのは使い始めるときでよい
+- **2期生の道（Vercel・Supabase）**: 今までどおり下の `.env.local` / `.env.example`
+
 
 Claude Code は `.env*` ファイルを作成できないため、受講生が別ターミナルで作る。**YOU MUST: 受講生の OS を判定し、その OS で動くコマンドだけを表示する。** bash の heredoc（`cat > ... << 'EOF'`）は **Windows の PowerShell では動かない**（`>>` で固まる）ため、Windows には PowerShell 用の1行コマンドを出す。OS が不明なら 1 問だけ「Windows ですか？Mac ですか？」と確認する。
 
@@ -398,14 +448,14 @@ Set-Content .env.example -Encoding utf8 -Value "NEXT_PUBLIC_SUPABASE_URL=your_su
 |--------|-----------|------|
 | **`.env.local`** | 実際の値（API キー本物） | 開発者本人のローカル開発用・git 管理外 |
 | **`.env.example`** | ダミー値・プレースホルダー | git にコミット・引き継ぎ時の「変数一覧」 |
-| **Vercel ダッシュボード**（Settings → Environment Variables） | 本番用の実値（Sensitive ON） | 本番デプロイで参照される |
+| **本番の秘密の置き場**（3期生の道: Cloudflare の Secrets／2期生の道: Vercel ダッシュボード → Settings → Environment Variables） | 本番用の実値（Vercel は Sensitive ON） | 本番の公開で参照される |
 
 **Claude が変数を追加するとき必ず案内すること**:
 ```
 新しい環境変数 `XXX_YYY` を追加します。以下 3 箇所を順に更新してください:
 1. ローカル: 別ターミナルで .env.local に追記（実値）
 2. リポジトリ: .env.example に追記（ダミー値・git にコミット）
-3. 本番: Vercel ダッシュボード → Settings → Environment Variables で登録（Sensitive 化を忘れずに）
+3. 本番: 3期生の道は Cloudflare の Secrets に登録（`wrangler secret put` は受講生が打つ）／2期生の道は Vercel ダッシュボード → Settings → Environment Variables で登録（Sensitive 化を忘れずに）
 ```
 
 **「自分が踏んだ地雷をルール化する」原則**: `.env.example` 漏れは引き継ぎ・別 PC 環境構築・pre-delivery-check のすべてで再発する構造的問題。新しい変数を追加する瞬間に 3 箇所同期を案内するのが唯一の予防策。

@@ -113,7 +113,8 @@ Agent(AgentName)     → サブエージェント個別指定
 
 - `~/.claude/CLAUDE.md` — Claude への動作指示書（このファイルの「使い方」を決める設定）
 - `~/.claude/rules/env-security.md` — `.env` / シークレット情報の取り扱いルール
-- `~/.claude/rules/supabase-security.md` — Supabase RLS チェックリスト（migrations/ や *.sql 編集時に自動ロード）
+- `~/.claude/rules/cloudflare-workers.md` — 3期生の道（Cloudflare）の決まり（wrangler の設定やプロジェクト直下の migrations/ 編集時に自動ロード）
+- `~/.claude/rules/supabase-security.md` — 2期生の道の Supabase RLS チェックリスト（supabase/ の下や名前に supabase が入ったファイルの編集時に自動ロード）
 - `~/.claude/rules/development.md` — 開発原則・テストコマンド・検証ルール
 - school-starter プラグイン Notion ガイド: https://www.notion.so/school-starter-339af2ccb9b5812aaa63e25efa68468c
 

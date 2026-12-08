@@ -1,16 +1,16 @@
 ---
 paths:
-  - "**/migrations/**"
-  - "**/*.sql"
   - "**/supabase/**"
   - "**/lib/supabase/**"
   - "**/utils/supabase/**"
   - "**/*supabase*.{ts,tsx,js,jsx}"
 ---
 
-# Supabase RLS・セキュリティチェック
+# Supabase RLS・セキュリティチェック（2期生の道: Next.js＋Supabase＋Vercel のアーカイブで作るとき）
 
-このルールは Supabase 関連ファイル（migrations/ や *.sql、lib/supabase/ 等）を編集するときだけ自動でロードされます。
+> 3期生の道（Cloudflare の D1）には RLS がありません。D1 の案件では `~/.claude/rules/cloudflare-workers.md` を見ます。このルールは `supabase/` の下を編集するときだけ読み込まれます（v1.33.0 で、D1 のマイグレーションにも当たっていた `**/migrations/**`・`**/*.sql` を外しました。2期生の SQL は `supabase/migrations/`・`supabase/tests/` にあります）。
+
+このルールは Supabase 関連ファイル（supabase/ の下の migrations・SQL、lib/supabase/ 等）を編集するときだけ自動でロードされます。
 
 ## なぜ必要か
 

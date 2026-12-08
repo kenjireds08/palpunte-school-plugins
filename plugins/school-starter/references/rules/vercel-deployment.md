@@ -6,7 +6,9 @@ paths:
   - "**/*vercel*"
 ---
 
-# Vercel デプロイ・CLI 方針
+# Vercel デプロイ・CLI 方針（2期生の道: Next.js＋Supabase＋Vercel のアーカイブで作るとき）
+
+> 3期生の道（Cloudflare）の公開は `~/.claude/rules/cloudflare-workers.md` を見ます。
 
 このルールは Vercel 関連ファイル（vercel.json / next.config.* / .vercel/）を編集するときだけ自動でロードされます。
 

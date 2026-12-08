@@ -41,6 +41,7 @@ description: 知見を自動で蓄積するスキル。エラーを試行錯誤�
 1. **主要キーワード3つを抽出**（スキル名・カテゴリタグ・問題の核心ワード）
    - 例: ある投稿スキルの再発検知なら `["投稿スキル名", "テンプレ", "_template"]`
    - 例: Supabase RLS の Storage upsert 失敗なら `["Supabase", "RLS", "Storage", "upsert"]`
+   - 例: Cloudflare の D1 で手元と試し用の DB を取り違えたなら `["Cloudflare", "D1", "--remote", "--env"]`
 2. **保存先ファイルを `grep -E "<keyword1>|<keyword2>|<keyword3>"`** で全件チェック
 3. **ヒットしたエントリの中身を Read** して、本質的に同じパターンか判定:
    - 同じスキル/同じ症状/同じ根本原因 → **既存エントリの信頼度++ で完了**（新規追記しない）
@@ -106,7 +107,7 @@ description: 知見を自動で蓄積するスキル。エラーを試行錯誤�
 - **根本原因**: なぜこのエラーが起きたか（1行）
 - **信頼度**: 1
 ```
-カテゴリ: `[Next.js]` `[Supabase]` `[LINE/LIFF]` `[Claude Code]` `[TypeScript]` `[Tailwind/CSS]` `[Git/Deploy]` `[API連携]` `[npm/依存関係]` `[その他]`
+カテゴリ: `[Cloudflare]` `[Next.js]` `[Supabase]` `[LINE/LIFF]` `[Claude Code]` `[TypeScript]` `[Tailwind/CSS]` `[Git/Deploy]` `[API連携]` `[npm/依存関係]` `[その他]`
 
 #### best-practices.md カテゴリ
 - `## コーディングパターン` - パターン名: 説明
@@ -196,6 +197,7 @@ description: 知見を自動で蓄積するスキル。エラーを試行錯誤�
 
 ## 外部サービス連携
 - [2026-04-28] Vercel環境変数: Sensitiveフラグ漏れがあるとVercel侵害時に値が読まれる (信頼度: 1)
+- [2026-12-08] Cloudflare Workers: 設定ファイルの vars は誰でも読める設定。秘密は Secrets に置く (信頼度: 1)
 ```
 
 ## 重要な設計思想

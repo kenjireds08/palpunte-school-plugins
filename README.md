@@ -56,8 +56,9 @@ Claude Code の入力欄に以下を順番に打つ:
 | `~/.claude/rules/development.md` | 開発原則（要件定義優先・既存パターン踏襲等） |
 | `~/.claude/rules/test.md` | テスト・lint改ざん防止 |
 | `~/.claude/rules/web-content-security.md` | 外部コンテンツの安全性ルール |
-| `~/.claude/rules/vercel-deployment.md` | Vercel CLI 方針（vercel.json/next.config 編集時のみ自動ロード） |
-| `~/.claude/rules/supabase-security.md` | Supabase RLS チェック（migrations/・*.sql 編集時のみ自動ロード） |
+| `~/.claude/rules/cloudflare-workers.md` | 3期生の道（Cloudflare）の決まり（wrangler の設定・プロジェクト直下の migrations/ 編集時のみ自動ロード） |
+| `~/.claude/rules/vercel-deployment.md` | 2期生の道: Vercel CLI 方針（vercel.json/next.config 編集時のみ自動ロード） |
+| `~/.claude/rules/supabase-security.md` | 2期生の道: Supabase RLS チェック（supabase/ の下・名前に supabase が入ったファイルの編集時のみ自動ロード） |
 | `~/.claude/docs/design-md-template.md` | DESIGN.md カタログ（awesome-design-md-jp 24サービス + jp-ui-contracts 5プロファイル + 実運用Tips） |
 | `~/.claude/docs/ui-prohibited-patterns.md` | AIっぽさ排除のUI禁止パターンチェックリスト（フロントエンド実装時に参照） |
 | `~/.claude/skills/interview/` | 要件ヒアリング → 仕様書自動生成スキル |

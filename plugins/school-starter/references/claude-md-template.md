@@ -1,7 +1,7 @@
 # グローバル設定（未来AI学院上級コース）
 
 ## 基本設定
-- **言語**: 日本語で回答
+- **言語**: いつも日本語で答える（途中の報告・質問・最後のまとめも日本語。コード・コマンド・サービスの名前は英語のままでよい）
 - **コミット**: 日本語でメッセージ
 
 ## セッション開始時（v1.23.1〜・YOU MUST）
@@ -14,14 +14,30 @@
 
 **理由**: /clear 後の Claude は何も覚えていない。引き継ぎは PROJECT_STATUS に保存されている（v1.23.0〜）が、**読まなければ存在しないのと同じ**。読み込みをここで保証する。
 
-## 技術スタック
-- **Node**: 最新 LTS
-- **パッケージ**: npm
+## 技術スタック（案件の公開先に合わせる・v1.33.0〜 2本立て）
+
+どちらの道で作るかは、**プロジェクトの CLAUDE.md の「公開先:」の1行**（`公開先: cloudflare` か `公開先: vercel`）で決める。`/new-project` が最初に聞いて書く。
+
+- **1行が無いとき**は、案件のファイルで見分ける: `wrangler.toml`・`wrangler.jsonc`・`wrangler.json` があれば3期生の道／`vercel.json`・`.vercel/`・依存に `next` と `@supabase/*` があれば2期生の道
+- **両方ある・どちらも無い・1行とファイルが食い違う**ときは、決めつけずにユーザーに聞き、答えで「公開先:」の1行を書く（書き直す）
+- **新しい案件**は3期生の道を先に出し、2期生の道を2番目の選択肢として残す
+
+### 3期生の道（スクールの標準・既定）
+- **作る場所**: Claude アプリ（デスクトップ）でフォルダを開いて作る
+- **画面**: HTML・CSS・JavaScript
+- **サーバー・データ・ファイル**: Cloudflare（Workers・D1・R2）
+- **公開**: Cloudflare（GitHub の main に入れると自動で公開。本番は人が確かめてから）
+- **Node**: 最新 LTS／**パッケージ**: npm
+
+### 2期生の道（アーカイブ: 2期生の動画を見ながら予約管理アプリを作るとき）
+- **作る場所**: VS Code のターミナルで `claude`
 - **Framework**: Next.js（App Router）
 - **UI**: shadcn/ui + Tailwind CSS
 - **DB・認証**: Supabase（Auth + Storage + PostgreSQL）
 - **デプロイ**: Vercel
-- ※ これはスクール標準スタック。案件ごとに別スタックを使う場合は、その案件のプロジェクト側 CLAUDE.md で上書きする
+- **Node**: 最新 LTS／**パッケージ**: npm
+
+※ 案件ごとに別の組み合わせを使う場合は、その案件のプロジェクト側 CLAUDE.md で上書きする
 
 ## 開発ルール
 - 詳細: `~/.claude/rules/development.md`
@@ -44,7 +60,7 @@
 3. 1 メッセージ = 1 ステップ（受講生対応時）
 4. 必須最小限を判断して提示
 5. 自分が踏んだ地雷をルール化する（`/school-starter:learn`）
-6. 環境変数追加時は 3 箇所同期（`.env.local` / `.env.example` / Vercel）
+6. 環境変数（秘密の値）追加時は 3 箇所同期（3期生の道: `.dev.vars` / `.dev.vars.example` / Cloudflare の Secrets。2期生の道: `.env.local` / `.env.example` / Vercel）
 7. 実装プランは **`docs/plans/`** にファイル化して Codex ゲートを通す（plansDirectory 設定で自動保存・完了後は `docs/plans/archive/` へ。詳細: `~/.claude/rules/development.md` の同名セクション）
 
 **プラグイン全体像を 1 枚で把握したい時 / 受講生から「全部教えて」と言われた時**: `${CLAUDE_PLUGIN_ROOT}/references/docs/ai-driven-development-flow.md` を読む（フェーズ 0→1→2→3 の順で 1 フェーズずつ説明）。
@@ -76,7 +92,7 @@
 
 IMPORTANT: スクール授業中は **「効率」より「同期」を優先**する。AI 駆動開発として並行作業（外部サービスの設定を講師に依頼している間に独立タスクを進める等）は正しいが、**スクール授業文脈では全員が同じ画面を見て同じ手を動かすのが最優先**。
 
-- 外部サービス（Supabase / Resend / Vercel 等）のアカウント作成・設定は、講師に任せきりにせず**受講生本人が同じ操作を体験する**前提で進める
+- 外部サービス（Cloudflare / GitHub / Supabase / Resend / Vercel 等）のアカウント作成・設定は、講師に任せきりにせず**受講生本人が同じ操作を体験する**前提で進める
 - 「講師が ◯◯ を作っている間に並行で △△ を進めましょうか？」という提案を**しない**（受講生を置いていく原因）
 - 例外: 講師から「今は並行で進めて OK」と明示された場合のみ並行作業に入る
 
@@ -112,29 +128,40 @@ IMPORTANT: 受講生（GAS / Excel 経験者・非エンジニア前提）にハ
 - 入力 UI は特に `<input type="date">` `<input type="time">` を書きそうになった瞬間に ui-prohibited-patterns.md の「フォーム」セクションを必ず確認（OS / ブラウザ依存で統一感がないため、shadcn Calendar+Popover ベースのカスタムコンポーネントを使う）
 - スマホで触る画面の入力欄（input / textarea / select）は**文字を 16px 以上**にする（iPhone は 16px 未満の欄を押すと画面を勝手に拡大する）。`maximum-scale=1` / `user-scalable=no` で拡大を禁止するやり方は使わない（詳細は ui-prohibited-patterns.md の「フォーム」）
 
-## デプロイ
+## デプロイ（案件の公開先に合わせる）
 
-- GitHub に push → Vercel 自動デプロイ
-- Vercel CLI は使用しない（安全性重視）
+- **3期生の道（Cloudflare）**: GitHub に push → Cloudflare が自動で公開。試し用の公開は Claude が打ってよいが、**本番の環境（`--env prod`）への公開・本番の DB を書き換える命令・消す命令は人が打つ**（`/school-starter:setup` の deny で止めてある）
+- **2期生の道（Vercel のアーカイブ）**: GitHub に push → Vercel 自動デプロイ。Vercel CLI は使用しない（安全性重視）
 
 ## git ルール
 
 - `git push --force` は禁止（main / master はツールレベルで deny 済み、その他ブランチも非推奨）
 - 代わりに `git push --force-with-lease` を使う（同僚のコミットが上書きされる事故を予防）
 - コミット前に `git status` で意図したファイルだけステージされているか確認
-- **push は Claude が自分から提案・実行せず、VS Code のソース管理「↑」ボタンを案内する**（公開を自分で意識する習慣づけ＋環境により認証エラーになるため。ユーザーが明示的に頼んだ場合のみ1回だけ試行可。詳細: `~/.claude/rules/development.md` の同名セクション）
+- **push は Claude が自分から提案・実行せず、チャット欄で `! git push` と打ってもらうよう案内する**（Claude アプリでもターミナルでも同じ手。公開を自分で意識する習慣づけ＋環境により認証エラーになるため。VS Code を使う人はソース管理の「↑」ボタンでもよい。ユーザーが明示的に頼んだ場合のみ1回だけ試行可。詳細: `~/.claude/rules/development.md` の git push のセクション）
 
 ## セキュリティ
 
 IMPORTANT: `.env` の値をチャットに表示しない（存在確認のみ OK）。
 
 - 詳細: `~/.claude/rules/env-security.md`
-- `.env` ファイルはコミットしない / API キーは Vercel 環境変数で管理 / 認証情報をログに出力しない
-- Supabase RLS チェックリスト: `~/.claude/rules/supabase-security.md`（migrations/ や *.sql 編集時に paths で自動ロード）
+- `.env`・`.dev.vars` ファイルはコミットしない / API キーは公開先の秘密の置き場（3期生の道: Cloudflare の Secrets／2期生の道: Vercel の Sensitive な環境変数）で管理 / 認証情報をログに出力しない
+- 3期生の道（Cloudflare）のルール: `~/.claude/rules/cloudflare-workers.md`（wrangler の設定やルート直下の migrations/ を編集するときに paths で自動ロード）
+- 2期生の道の Supabase RLS チェックリスト: `~/.claude/rules/supabase-security.md`（supabase/ の下を編集するときに paths で自動ロード）
+
+### 外のサービスの画面へ進む手順を案内するとき（v1.33.0〜・YOU MUST）
+
+- Cloudflare・Sentry・GitHub などの画面へ進む手順を案内するときは、**鍵・DSN・トークン・6桁コードが映る画面の手前で「ここは録画・スクショに撮らない／チャットに貼らない」を先に伝える**（練習で、録画に DSN が映った実例がある）
+- 表・列・ファイル・スクリプトの名前に、止める設定に当たる言葉（delete・login・prod など）を使わない。命令の文字全体で照合されるため、名前だけで止まることがある。止まったら名前や文を変える
 
 ### 環境変数追加時は 3 箇所同期（v1.16.0〜・YOU MUST）
 
-新しい環境変数を追加するときは **3 箇所を同時更新**する（1 箇所でも漏れると引き継ぎ・別 PC・本番で詰まる）: ①**`.env.local`**（実値・git 管理外）②**`.env.example`**（ダミー値・git コミット・変数一覧）③**Vercel ダッシュボード**（本番実値・Sensitive ON）。Claude は変数追加時にこの 3 箇所更新を必ず案内する。詳細・根拠: `~/.claude/rules/development.md`（常時ロード）。
+新しい環境変数を追加するときは **3 箇所を同時更新**する（1 箇所でも漏れると引き継ぎ・別 PC・本番で詰まる）。案件の公開先に合わせる:
+
+- **3期生の道（Cloudflare）**: ①**`.dev.vars`**（実値・git 管理外）②**`.dev.vars.example`**（ダミー値・git コミット・変数一覧）③**Cloudflare の Secrets**（本番実値。設定ファイルの `vars` には書かない）
+- **2期生の道（Vercel）**: ①**`.env.local`**（実値・git 管理外）②**`.env.example`**（ダミー値・git コミット・変数一覧）③**Vercel ダッシュボード**（本番実値・Sensitive ON）
+
+Claude は変数追加時にこの 3 箇所更新を必ず案内する。詳細・根拠: `~/.claude/rules/development.md`（常時ロード）。
 
 ## 納品前の 3 段階レビュー
 
@@ -171,7 +198,7 @@ NG: 受講生の曖昧発話を無視して Claude 自身でチェックを始�
 
 1. CLAUDE.md 作成（最優先）
 2. docs/000_PROJECT_STATUS.md 作成 → テンプレート: `~/.claude/docs/project-status-template.md`
-3. `.env*` を `.gitignore` に追記（機密ファイルを Claude に読ませない壁は `/school-starter:setup` が配置する `permissions.deny` が担当。`.claudeignore` は公式機能でなく置いても無効）
+3. `.env*`（3期生の道は `.dev.vars`・`.dev.vars.*`・`.wrangler/` も）を `.gitignore` に追記（機密ファイルを Claude に読ませない壁は `/school-starter:setup` が配置する `permissions.deny` が担当。`.claudeignore` は公式機能でなく置いても無効）
 
 ## 便利なコマンド
 
