@@ -395,6 +395,9 @@ test('伸ばした結果が video.maxSec を超える → 終了コード 3・.w
   assert.match(r.stderr, /video\.steps\[1\] まで操作の時間で合計 \d+\.\d 秒伸びて、動画の長さが \d+\.\d 秒になり、上限 5 秒を超えます/);
   assert.match(r.stderr, /押す前の見せ方 約 0\.8 秒/);
   assert.doesNotMatch(r.stderr, /原稿を長く/);
+  // 0.4.0 C-1: 手順を減らさせず、maxSec を上げるか章で分けさせる（旧=「sleep の秒を減らすか手順の数を減らし」）
+  assert.match(r.stderr, /説明の手順は削らずに、maxSec を \d+ 秒ほどに上げるか（冒頭のタイトルの画面と合わせて 1 本 150 秒まで）、章ごとに動画を分けてから/);
+  assert.doesNotMatch(r.stderr, /手順の数を減らし/);
   noVideo(studio);
 });
 

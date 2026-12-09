@@ -30,6 +30,7 @@ import {
   describeTarget,
   ensureStudioDirs,
   fail,
+  finishChecklist,
   interpolate,
   isTextItem,
   loadScenario,
@@ -538,5 +539,9 @@ main(async () => {
   }
   if (credits.length) console.log(`クレジット: ${credits.join("・")}`);
   console.log("公開（Netlify）するのは output/ フォルダだけです（state/・work/・single/ は上げません）");
+  // 0.4.0 D: 仕上げの見直し（できたと言う前に。報告にそのまま写す）
+  console.log("");
+  console.log("仕上げの見直し（できたと言う前に。報告にそのまま写す）:");
+  for (const l of finishChecklist(sc, studio)) console.log(`  ${l}`);
   return EXIT.OK;
 });

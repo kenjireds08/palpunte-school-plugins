@@ -69,7 +69,7 @@ test('フォルダ版: index.html と guide.css・ライト固定・外部の読
   }
   // 番号つき（枠 2 つ以上）は 1 から、枠 1 つは番号なし
   assert.match(html, /<li><span class="mark-num">1<\/span>書名の一部/);
-  assert.match(html, /<ul class="marks marks--plain"><li>ここを押すと、この本を借りる/);
+  assert.match(html, /<ul class="marks marks--plain"><li>この本を借りたいときは、このボタンから借りる/);
   const today = new Date(Date.now() + 9 * 3600 * 1000);
   assert.match(html, new RegExp(`<footer class="guide-footer">\\s*<p>${today.getUTCFullYear()}年${today.getUTCMonth() + 1}月${today.getUTCDate()}日 発行</p>`));
   assert.match(html, /ご自身の利用者（利用者 007）/, '章の lead の差し込み');

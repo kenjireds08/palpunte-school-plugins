@@ -41,6 +41,10 @@
  *  11. 押した（click・clickFirst）あとの最初の waitFor（target）・waitText の対象が画面の外なら、画面に入れる（0.3.3。lib の
  *      runSteps に revealAfterClick を渡す。見出しは上に寄せ、固定の帯を避ける）。一覧の下の行を押すと、上に出た詳細が
  *      画面の外のまま写った（撮影の画像は正しかった）。point はもともと対象へスクロールする
+ *  12. 0.4.0: goto のあとも lib の runSteps が画面が落ち着くまで待つ（その時間も手順の操作の時間に入る）。手順ごとに、見えている
+ *      読み込み中の印（lib の loadingSigns）があれば「注意:」の 1 行を出す（録画は続けて撮るので、待たず・止めない。手順ごとに
+ *      待つと声の無い間が戻るため）。台本の app.ignoreLoading: true で外せる。待ちが上限に当たったら、終わっていない通信を
+ *      「注意:」の 1 行で出す（lib の quietTimeoutText）
  *
  * 書き出すもの: work/<slug>.webm・work/<slug>.timing.json
  */
@@ -76,12 +80,34 @@ import {
   openRole,
   runSteps,
   settle,
+  loadingSigns,
+  quietTimeoutText,
   hideSelector,
   effectiveHide,
   toYmd,
+  interpolate,
   selectVideos,
   videoFiles,
   quotePath,
+  restorePendingLedger,
+  holdLedgerLock,
+  checkOpenGuard,
+  endOpenGuard,
+  restoreEntry,
+  restoreLine,
+  manualRestoreText,
+  readSettingValue,
+  readLedger,
+  ledgerAdd,
+  ledgerUpdate,
+  ledgerRemove,
+  newRunId,
+  LEDGER_FILE,
+  CLEANUP_TIMEOUT_MS,
+  isAllowedConfirm,
+  operatePressProblem,
+  toggleKeyOf,
+  sameKeyItems,
 } from "./lib.mjs";
 
 export const CURTAIN_ID = "ts-curtain";
@@ -618,6 +644,21 @@ export async function record(argv) {
   const videos = selectVideos(scenario, opts.only);
   const multi = scenario.videoMode === "multi";
   ensureStudioDirs(studio);
+  // 1.35: 控え帳の鍵（work/created.lock）を、操作して見せるかどうかにかかわらず、走り始めてから終わりまで持つ（ほかの record・shoot・
+  // explore が同じアプリを同時に動かして、この回の一時データを撮ったり、控えを前の回のものと取り違えて戻したりしないため）。
+  // 控え戻しもこの鍵の中で行う。終わりと失敗のときに外す（プロセスの終わりにも外す）
+  const releaseLock = holdLedgerLock(studio);
+  try {
+    return await recordLocked(scenario, studio, videos, multi);
+  } finally {
+    releaseLock();
+  }
+}
+
+/** record の中身（鍵を持って呼ぶ） @param {any} scenario @param {string} studio @param {any[]} videos @param {boolean} multi */
+async function recordLocked(scenario, studio, videos, multi) {
+  // 0.4.0 E: 前の回の控え（強制終了などで戻せなかったもの）を、ほかの何よりも先に戻す（済むまで先に進まない）
+  await restorePendingLedger(studio, scenario);
   // 声の原稿は、ブラウザを開く前に全部の動画ぶん確かめる（途中の動画で止まって、データだけできることが無いように）
   const prepared = videos.map((video) => ({ video, ...prepareVideo(scenario, video, studio) }));
   // 0.3.7: 前の回の確定の記録。台本から分かるものは、ブラウザを開く前に止める（録画・声はそのまま）
@@ -716,6 +757,43 @@ async function recordOne(scenario, job, studio, browser) {
       let context = null;
       /** @type {Record<string, unknown> | null} */
       let attemptVars = null;
+      // 0.4.0 E 操作して見せる: この回に控え帳へ書いた控えの key と、戻しに使うページ（成功・失敗とも、閉じる前に戻す）
+      /** @type {string[]} */
+      const opKeys = [];
+      let pageRef = null;
+      let cleanupRan = false;
+      /** 控え帳に書いたこの回の控えを、同じページで新しい順に戻す（1 回だけ）。戻せたものは消し込む */
+      const runCleanup = async () => {
+        if (cleanupRan || !opKeys.length || !pageRef) return { results: [], failures: [] };
+        cleanupRan = true;
+        const results = [];
+        const failures = [];
+        for (const key of [...opKeys].reverse()) {
+          const entry = readLedger(studio).find((x) => x.key === key);
+          if (!entry) continue;
+          const spec = video.cleanup[entry.cleanup];
+          try {
+            const r = await restoreEntry(pageRef, entry, spec, { scenario, studio, role: video.role, where: `${W}.cleanup[${entry.cleanup}]` });
+            ledgerRemove(studio, key);
+            const line = restoreLine(entry, r);
+            results.push({ name: entry.name, kind: entry.kind, result: r, line });
+            console.log(`戻しました: ${line}`);
+          } catch (err) {
+            failures.push({ line: `「${entry.name}」: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`, hint: manualRestoreText(studio, entry, spec) });
+          }
+        }
+        return { results, failures };
+      };
+      /** 戻しの結果を、止まったときのメッセージに足す文 @param {{ results: any[], failures: any[] }} cl */
+      const cleanupNote = (cl) => {
+        const parts = [];
+        if (cl.results.length) parts.push(`操作して見せたものは戻しました: ${cl.results.map((x) => x.line).join("・")}`);
+        if (cl.failures.length) {
+          parts.push(`操作して見せたものを戻せませんでした（${cl.failures.length} 件）: ${cl.failures.map((x) => x.line).join("・")}`);
+          parts.push(`戻せなかったものは控え帳（work/${LEDGER_FILE}）に残しました。次に道具を動かすと、ほかの何よりも先に戻します。手で戻すとき: ${cl.failures.map((x) => x.hint).join("／")}`);
+        }
+        return parts.length ? `\n${parts.join("\n")}` : "";
+      };
       try {
         const t0 = Date.now(); // 録画の始まりより少し前（firstPaintSec を多めに見積もる＝カーテンが残らない側）
         const opened = await openRole(video.role, {
@@ -729,6 +807,7 @@ async function recordOne(scenario, job, studio, browser) {
         });
         context = opened.context;
         const page = opened.page;
+        pageRef = page;
         const vid = page.video();
         const sec = (t) => Number(((t - t0) / 1000).toFixed(3));
         /** @type {number | null} */
@@ -743,6 +822,12 @@ async function recordOne(scenario, job, studio, browser) {
         let pointAt = null;
         /** 見えないので枠を出さなかった point の手順の番号（0.3.5） */
         const hiddenPoints = [];
+        /** 注意を出した読み込み中の印（0.4.0。同じ印は 1 回だけ出す） */
+        const loadingSeen = new Set();
+        /** 0.4.0 E: この動画の戻し方（押す手順の番号 → cleanup の番号）と、回ごとの番号（目印の名前に入る） */
+        const ops = new Map((Array.isArray(video.cleanup) ? video.cleanup : []).map((c, k) => [c.at, k]));
+        const run = newRunId();
+        const opKey = (k) => `${video.slug}:${k}:${run}`;
 
         const check = async (step, phase) => {
           const r = await hideCheck(page, sel);
@@ -759,11 +844,36 @@ async function recordOne(scenario, job, studio, browser) {
           await releaseCurtain(page);
         };
 
+        /**
+         * 0.4.0 E: 作ったあと、一意の印（URL から）と「作った」を控え帳に書き足す。確定の記録（work/confirmed/）には書かない
+         * （戻せた組は次の回にもう一度押してよい。戻せなかった控えは次の回の最初に戻す）
+         */
+        const operatePressed = (index, name, settled) => {
+          const k = ops.get(index);
+          const spec = video.cleanup[k];
+          /** @type {Record<string, unknown>} */
+          const patch = { state: "made" };
+          if (spec.kind === "created" && spec.mark) {
+            let p = "";
+            try {
+              p = new URL(page.url()).pathname;
+            } catch {
+              p = "";
+            }
+            const m = new RegExp(spec.mark.url).exec(p);
+            if (m && m[1]) patch.mark = m[1];
+            else console.log(`注意: ${W}[${index}]: 作ったあとの画面（${p || "不明"}）から一意の印を読めませんでした。戻すときは目印の名前で探します（ちょうど 1 件のときだけ戻します）`);
+          }
+          ledgerUpdate(studio, opKey(k), patch);
+          console.log(`  操作して見せました: ${W}[${index}] の「${name}」（${spec.name}。録画のあとで戻します${settled.writes.length ? "" : "。書き込みの要求は出ていません"}）`);
+        };
         /** この回の録画で確定を押した（書き込みが出た）行 */
         const confirms = [];
         confirmsSoFar = confirms;
         const hooks = {
           onRetry: ({ index }) => {
+            // 0.4.0 E: 操作して見せたあとも録り直さない（作ったもの・変えた設定を戻すのは、止まったときの戻しに任せる）
+            if (opKeys.length) fail(EXIT.FAIL, `${W}[${index}]: 操作して見せたあとに「${video.steps[index].retryOnText}」が出ました。録り直すともう一度作る・変えることになるので、止めました（動画は残していません）`, "台本の操作して見せる手順より前で、その言葉が出ない候補を選ぶように直してください");
             if (confirms.length) {
               fail(
                 EXIT.FAIL,
@@ -774,17 +884,59 @@ async function recordOne(scenario, job, studio, browser) {
             throw new RestartSignal(index);
           },
           // 0.3.7: 台本から分からなかった（名前の無い対象の）確定も、押す直前に前の回の記録と照らす
-          beforeClick: ({ index, name }) => {
+          beforeClick: async ({ step, index, name }) => {
             const hit = recordedPress(job.prevConfirm ?? null, name);
             if (hit) fail(EXIT.FAIL, `${confirmAgainMessage(`${W}[${index}]`, hit)}（動画は残していません）`, confirmAgainHint(studio, scenario, [video], [video.slug]));
+            // 0.4.0 E: 作る・変えるボタンは、押す前に控え帳へ「これから作る（変える）」を書く（押した直後に止まっても控えが残る）。
+            // 設定は変える前の値を読んで控える。読めなければ押さない（元に戻せない操作はしない）
+            const operating = scenario.app.operate !== null && typeof scenario.app.operate === "object";
+            // 1.35 E: nameMatches で書いた手順も、実際の名前が押してよいボタンなら戻し方が要る（戻し方の無い手順では押さない）
+            if (operating && !ops.has(index) && isAllowedConfirm(scenario, name)) {
+              fail(EXIT.FAIL, `${W}[${index}]: 押してよいボタン「${name}」を、戻し方（cleanup）の無い手順で押そうとしたので、押す前に止めました（動画は残していません）`, `この動画の cleanup に { "at": ${index}, … } を書くか、押さずに point で説明してください`);
+            }
+            if (!ops.has(index)) return;
+            const k = ops.get(index);
+            const spec = video.cleanup[k];
+            // 実際の名前で確かめる（押してよいボタンか・メールやお金・最初に戻す系でないか）。控え帳に書く前に止める
+            if (!isAllowedConfirm(scenario, name)) fail(EXIT.FAIL, `${W}[${index}]: 押そうとした「${name}」は押してよいボタン（app.allowConfirm）ではないので、押す前に止めました`, "台本の押す手順の条件（nameMatches など）と app.allowConfirm を、押したいボタンに合わせてください");
+            const problem = operatePressProblem(scenario, name);
+            if (problem) fail(EXIT.FAIL, `${W}[${index}]: ${problem}。押す前に止めました`, "押さずに point で説明する形に直してください");
+            const entry = { key: opKey(k), video: video.slug, role: video.role, cleanup: k, name: spec.name, kind: spec.kind, run, state: "pressing", at: new Date().toISOString() };
+            if (spec.kind === "created") entry.marker = interpolate(spec.marker, vars);
+            else if (spec.toggle) {
+              // 押して切り替えるボタン: 押す前の実際の名前を元の値として控える。名前の変わらない部分（key）が同じボタンがちょうど 1 つのときだけ押す
+              const key = toggleKeyOf(spec.toggle, name);
+              if (!key) fail(EXIT.FAIL, `${W}[${index}]: 「${name}」から、名前の変わらない部分（cleanup[${k}].toggle.key）を取り出せないので、押す前に止めました（戻すときに同じボタンを探せないため）`, "toggle.key の正規表現を、押すボタンの名前に合わせてください");
+              const same = await sameKeyItems(page, spec.toggle, key, `${W}.cleanup[${k}].toggle`, 0, () => true);
+              if (same.length !== 1) fail(EXIT.FAIL, `${W}[${index}]: 「${key}」のボタンが画面に ${same.length} 件あります。戻すときに同じボタンを 1 つに決められないので、押す前に止めました`, "toggle.key を、押すボタン 1 つだけに当たるように直してください");
+              entry.before = name;
+              entry.toggleKey = key; // 控えの通し番号（entry.key）とは別の欄
+              entry.pressed = name;
+            } else {
+              try {
+                entry.before = await readSettingValue(page, spec.value, { scenario, studio, role: video.role, vars, where: `${W}.cleanup[${k}]` }, { open: false });
+              } catch (e) {
+                const why = e instanceof Error ? e.message.split("\n")[0] : String(e);
+                fail(EXIT.FAIL, `${W}[${index}]: 「${spec.name}」の今の値を読めないので、押す前に止めました（元の値を控えられない設定は変えません。${why}）`, "この設定は押さずに point で説明する形に直してください（台本の cleanup からこの戻し方を消し、押す手順を point にする）");
+              }
+            }
+            ledgerAdd(studio, entry);
+            opKeys.push(entry.key);
+            console.log(`  ${W}[${index}]: 控え帳（work/${LEDGER_FILE}）に「${spec.name}」を書いてから押します${entry.pressed ? `（押すボタン「${entry.pressed}」${step?.afterToday === true ? "。今日より後で条件に合う最初の 1 つを選びました" : ""}）` : ""}`);
           },
           afterClick: ({ index, name, settled }) => {
+            if (ops.has(index)) return operatePressed(index, name, settled);
             if (!isConfirmPress(name, settled, scenario)) return;
             const line = confirmLine(`${W}[${index}]`, name, settled);
             confirms.push(line);
             console.log(`  ${line}`);
             // 0.3.7: その場で記録する（このあと止まっても、次の回に同じ確定を押さないように）
             addConfirmRecord(studio, "record", { slug: video.slug, role: video.role, button: name, line });
+          },
+          // 0.4.0: 待ちが上限に当たったら、終わっていない通信を 1 行で出す（止めない）
+          onQuietTimeout: ({ index, settled }) => {
+            const text = quietTimeoutText(settled);
+            if (text) console.log(`注意: ${W}[${index}]: ${text}`);
           },
           beforeAction: async ({ index, locator, box: first }) => {
             if (tFirst === null) fail(EXIT.FAIL, `${W}[${index}]: 最初の画面が出る前に操作しようとしました（先頭の手順は goto にしてください）`);
@@ -837,6 +989,14 @@ async function recordOne(scenario, job, studio, browser) {
             }
             await check(index, "after");
             const now = Date.now();
+            // 0.4.0: 読み込み中の表示が写っていれば注意だけ出す（録画は続けて撮るので、待たない・止めない）。
+            // 操作の時間（now まで）に数えない（確かめの時間で手順を伸ばさない。手順の残りの待ちの中で済ませる）
+            // 同じ印は 1 回だけ出す（いつも出ている文で、手順ごとに同じ行が並ばないように）
+            const signs = (await loadingSigns(page, scenario)).filter((s) => !loadingSeen.has(s));
+            for (const s of signs) loadingSeen.add(s);
+            if (signs.length) {
+              console.log(`注意: ${W}[${index}]: 画面に読み込み中の表示（${signs.join("・")}）が写っています。録画は止めずに続けました。動画のこの場面を目で確かめ、気になるときは少し待ってから録り直してください（いつも出ている文なら、台本の app に "ignoreLoading": true を書くとこの注意を外せます）`);
+            }
             // 0.3.4: point の手順は、枠を出してから POINT_HOLD_MS は終えない（次の手順のスクロールで枠が画面の外へ送られないように）
             const busyMs = pointHoldBusyMs(stepStart, now, pointAt);
             const heldForPoint = busyMs > now - stepStart;
@@ -857,7 +1017,7 @@ async function recordOne(scenario, job, studio, browser) {
                 fail(
                   EXIT.FAIL,
                   `${W}[${index}] まで操作の時間で合計 ${stretchTotal.toFixed(1)} 秒伸びて、動画の長さが ${projected.toFixed(1)} 秒になり、上限 ${video.maxSec} 秒を超えます。動画は残していません`,
-                  `画面が切り替わる操作は、押す前の見せ方 約 ${((CONST.cursorMoveMs + 60 + FX_LEAD_MS) / 1000).toFixed(1)} 秒と切り替わりの待ちがかかります。sleep の秒を減らすか手順の数を減らし、声を作り直してから録り直してください`,
+                  `画面が切り替わる操作は、押す前の見せ方 約 ${((CONST.cursorMoveMs + 60 + FX_LEAD_MS) / 1000).toFixed(1)} 秒と切り替わりの待ちがかかります。説明の手順は削らずに、maxSec を ${Math.ceil(projected) + 5} 秒ほどに上げるか（冒頭のタイトルの画面と合わせて 1 本 ${CONST.maxVideoSecCap} 秒まで）、章ごとに動画を分けてから、声を作り直して録り直してください`,
                 );
               }
             }
@@ -874,7 +1034,7 @@ async function recordOne(scenario, job, studio, browser) {
           },
         };
 
-        const vars = { ...opened.vars };
+        const vars = { ...opened.vars, tsRun: run };
         attemptVars = vars;
         await runSteps(page, stepsForAttempt(video.steps, excluded), {
           scenario,
@@ -888,6 +1048,9 @@ async function recordOne(scenario, job, studio, browser) {
           enforceWrites: true,
           revealAfterClick: true,
         });
+        // 1.35: 録画の手順の終わりで、開くだけのボタンの書き込みの取り消しを確かめてから外す（取り消していれば止める。このあとの
+        // 会員名の読み取りと戻しは、撮る範囲の外）
+        await endOpenGuard(page, W);
         const lastStepEndSec = sec(Date.now());
         if (tFirst === null) fail(EXIT.FAIL, "最初の画面が出ませんでした（カーテンを外せていません）");
         const firstPaintSec = sec(tFirst);
@@ -911,6 +1074,11 @@ async function recordOne(scenario, job, studio, browser) {
           await check(timeline.length, "after");
         }
 
+        // 0.4.0 E: 撮る範囲の外（mux の -t で切る）で、操作して見せたものを戻す（ブラウザを閉じる前・動画の書き出しの前）
+        const cl = await runCleanup();
+        if (cl.failures.length) {
+          fail(EXIT.FAIL, `操作して見せたものを戻せませんでした（${cl.failures.length} 件。動画は残していません）:\n  ${cl.failures.map((x) => x.line).join("\n  ")}\n戻せなかったものは控え帳（work/${LEDGER_FILE}）に残しました。次に道具を動かすと、ほかの何よりも先に戻します`, `手で戻すとき: ${cl.failures.map((x) => x.hint).join("／")}`);
+        }
         await context.close();
         context = null;
         const src = await vid.path();
@@ -927,12 +1095,14 @@ async function recordOne(scenario, job, studio, browser) {
           actions,
           hiddenPoints,
           hideChecks,
+          loadingSigns: [...loadingSeen],
           memberName,
           lastScreenDate: lastDate ? lastDate.ymd : null,
           picked,
           baselineCustomerName,
           sameMember,
           attempts: attempt,
+          cleanup: cl.results,
         };
         const gaps = silentGaps(stepLog, Array.isArray(narration?.lines) ? narration.lines : []);
         timing.silentGaps = gaps;
@@ -951,9 +1121,34 @@ async function recordOne(scenario, job, studio, browser) {
             console.log(`注意: 声の無い間が ${SILENT_GAP_WARN_SEC} 秒を超えた所があります（${over.map((g) => `${W}[${g.afterStep}] のあと ${g.sec.toFixed(1)} 秒`).join("・")}）。声と声のあいだの操作を 1 つにすると短くなります（references/scenario.md の 9 章）`);
           }
         }
+        if (ops.size) console.log(`操作して見せたものの戻し: ${cl.results.length} 件を戻しました（${cl.results.map((x) => x.line).join("・") || "作ったものなし"}）・控え帳は空です`);
         console.log(confirmSummary());
         return confirmsSoFar.length > 0;
-      } catch (e) {
+      } catch (e0) {
+        let e = e0;
+        // 1.35: 止まった（録り直しの合図も含む）ときは、取り消しを外す前に確かめる。取り消した書き込みがあれば、元の誤りより先に
+        // それで止める（終了コード 3。録り直さない）。戻しはこのあと今までどおり行う
+        if (pageRef) {
+          try {
+            await checkOpenGuard(pageRef, W);
+          } catch (ge) {
+            e = ge;
+          }
+        }
+        // 0.4.0 E: 止まったときも、ブラウザを閉じる前・動画の後始末の前に、同じページで戻す（戻しの失敗で元の誤りを隠さない）
+        if (opKeys.length && !cleanupRan) {
+          // 1.35: 開くだけのボタンの書き込みの取り消しは、戻す前に外す（確かめは上で済ませた。戻しの書き込みを取り消さない）
+          if (pageRef) await endOpenGuard(pageRef, W, { check: false });
+          let cl;
+          try {
+            cl = await runCleanup();
+          } catch (ce) {
+            cl = { results: [], failures: [{ line: ce instanceof Error ? ce.message.split("\n")[0] : String(ce), hint: `控え帳（work/${LEDGER_FILE}）を見て、手で戻してください` }] };
+          }
+          const note = cleanupNote(cl);
+          if (e instanceof TorisetsuError) e.message += note;
+          else if (note) console.log(note.trim());
+        }
         if (context) await context.close().catch(() => {});
         if (!(e instanceof RestartSignal)) throw e;
         const k = e.index;

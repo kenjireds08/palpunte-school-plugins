@@ -273,11 +273,11 @@ test('2 ソース: shoot・record は確定を押した直後（afterClick）に
 
 // ---------------------------------------------------------------- 版と文書
 
-// 0.3.9 で版を上げた（旧=VERSION 0.3.8・「0.3.8 より前なら」）。その前に 0.3.8 で版を上げた（旧=VERSION 0.3.7・「0.3.7 より前なら」）。0.3.9 の版の検査は v039.test.js
-test('版: VERSION は 0.3.9・SKILL.md の版の確認も 0.3.9（0.3.9 で上げた）・180 行以下・1 行 350 文字以下', () => {
-  assert.strictEqual(fs.readFileSync(path.join(SKILL, 'VERSION'), 'utf8').trim(), '0.3.9');
+// 0.4.0 で版を上げた（旧=VERSION 0.3.9・「0.3.9 より前なら」）。その前に 0.3.9 で版を上げた（旧=VERSION 0.3.8・「0.3.8 より前なら」）。その前に 0.3.8 で版を上げた（旧=VERSION 0.3.7・「0.3.7 より前なら」）。0.4.0 の版の検査は v040-pick-date.test.js
+test('版: VERSION は 0.4.0・SKILL.md の版の確認も 0.4.0（0.4.0 で上げた）・180 行以下・1 行 350 文字以下', () => {
+  assert.strictEqual(fs.readFileSync(path.join(SKILL, 'VERSION'), 'utf8').trim(), '0.4.0');
   const skill = fs.readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8');
-  assert.match(skill, /スキルの版が 0\.3\.9 より前なら/);
+  assert.match(skill, /スキルの版が 0\.4\.0 より前なら/);
   assert.doesNotMatch(skill, /0\.3\.6 より前なら/);
   const lines = skill.split('\n');
   assert.ok(lines.length <= 180, `${lines.length} 行`);

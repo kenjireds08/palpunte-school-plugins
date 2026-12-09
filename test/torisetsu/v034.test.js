@@ -388,11 +388,11 @@ test('E scenario.md: closing の説明に 0.3.4 の決まり（…ガイド・�
 
 // ---------------------------------------------------------------- F: 版
 
-// 0.3.9 で版を上げた（旧=VERSION 0.3.8・「0.3.8 より前なら」）。その前に 0.3.8 で版を上げた（旧=VERSION 0.3.7・「0.3.7 より前なら」。その前=0.3.6・0.3.5）。0.3.9 の版の検査は v039.test.js
-test('F 版: VERSION は 0.3.9（0.3.9 で上げた）・SKILL.md の版の確認は 0.3.3 のままではない', () => {
-  assert.strictEqual(fs.readFileSync(path.join(SKILL, 'VERSION'), 'utf8').trim(), '0.3.9');
+// 0.4.0 で版を上げた（旧=VERSION 0.3.9・「0.3.9 より前なら」）。その前に 0.3.9 で版を上げた（旧=VERSION 0.3.8・「0.3.8 より前なら」）。その前に 0.3.8 で版を上げた（旧=VERSION 0.3.7・「0.3.7 より前なら」。その前=0.3.6・0.3.5）。0.4.0 の版の検査は v040-pick-date.test.js
+test('F 版: VERSION は 0.4.0（0.4.0 で上げた）・SKILL.md の版の確認は 0.3.3 のままではない', () => {
+  assert.strictEqual(fs.readFileSync(path.join(SKILL, 'VERSION'), 'utf8').trim(), '0.4.0');
   const skill = fs.readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8');
-  assert.match(skill, /スキルの版が 0\.3\.9 より前なら/);
+  assert.match(skill, /スキルの版が 0\.4\.0 より前なら/);
   assert.doesNotMatch(skill, /0\.3\.3 より前なら/);
 });
 
@@ -418,7 +418,7 @@ test('G SKILL.md: 押す・押さないの節に共有のデモの決まりの 1
 test('G patterns.md 4 章: 章はお客さん → 管理者の順のまま・押すかは app.press のとおり（none / main / all）・共有のデモの決まり', () => {
   const doc = fs.readFileSync(path.join(SKILL, 'references', 'patterns.md'), 'utf8');
   const ch4 = doc.slice(doc.indexOf('## 4.'), doc.indexOf('## 5.'));
-  assert.match(ch4, /章はお客さん → 管理者の順。管理側でも、書き換えのボタンを押すかは `app\.press`（最初の質問①の答え）のとおり: `none` なら押さずに `point` で指して「ここを押すと…できます」と話す・`main` は中心の流れの最後のボタンだけ押す・`all` は保存なども押す/);
+  assert.match(ch4, /章はお客さん → 管理者の順。管理側でも、書き換えのボタンを押すかは `app\.press`（最初の質問①の答え）のとおり: `none` なら押さずに `point` で指して「〈何をしたいとき〉は、この〈部品〉から〈できること〉」と話す・`main` は中心の流れの最後のボタンだけ押す・`all` は保存なども押す/);
   assert.ok(ch4.includes('ほかの人も使う共有のデモでは、ほかの人のデータを変える操作はしない'));
   assert.doesNotMatch(ch4, /管理側の動画は見るだけ/);
 });
@@ -427,7 +427,7 @@ test('G scenario.md 9 章: 管理画面の動画で押すかは app.press のと
   const doc = fs.readFileSync(path.join(SKILL, 'references', 'scenario.md'), 'utf8');
   const ch9 = doc.slice(doc.indexOf('## 9.'), doc.indexOf('## 10.'));
   assert.match(ch9, /\*\*管理画面の動画で押すかは `app\.press` のとおり\*\*（0\.3\.4。管理だから一律に見るだけ、ではない）/);
-  assert.match(ch9, /`none` なら押さない（`forbid` のとおり。押さないボタンは `point` で指して「ここを押すと…できます」と話す）・`main` は中心の流れの最後のボタンだけ押す・`all` は `allowConfirm` に書いたボタンを押す/);
+  assert.match(ch9, /`none` なら押さない（`forbid` のとおり。押さないボタンは `point` で指して「〈何をしたいとき〉は、この〈部品〉から〈できること〉」と話す）・`main` は中心の流れの最後のボタンだけ押す・`all` は `allowConfirm` に書いたボタンを押す/);
   assert.ok(ch9.includes(SHARED_DEMO));
   assert.doesNotMatch(doc, /管理画面の動画は「見るだけ」/);
 });

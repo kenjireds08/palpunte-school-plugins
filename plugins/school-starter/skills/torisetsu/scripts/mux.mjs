@@ -278,6 +278,194 @@ export function stretchPlan(timing, timeline, recordLine, where = "video.steps")
   });
 }
 
+// ---------------------------------------------------------------- 0.4.0 G: 声も動きも無い間を詰める
+
+/**
+ * 間を詰める決まり。切るのは「声が無い」かつ「映像が止まっている」の重なりのうち、keepSec を超えた分だけ。
+ * 声の前後 voiceMarginSec は残す。区間の端は 25 fps のコマ境界（frameSec）に丸める
+ */
+export const TRIM = Object.freeze({ keepSec: 1.5, voiceMarginSec: 0.5, frameSec: 0.04, freezeNoise: 0.003, freezeMinSec: 0.5, warnRatio: 0.15, syncTolSec: 0.04 });
+
+/**
+ * 声の無い区間（できあがった mp4 の時刻）。声と声のあいだだけを返す（タイトルの画面・最初の声の前・最後の声のあと＝クレジットは含めない）。
+ * 声の手順の声は手順の始めから audioSec の長さ（narrate の並べ方・mux の stretchPcm と同じ）。前後 voiceMarginSec は残す
+ * @param {{ index: number, sec: number, stretchSec: number }[]} steps 台本の順の全部の手順（伸ばした秒つき）
+ * @param {{ index: number, sec: number, audioSec?: number }[]} lines narration.json の lines
+ * @param {number} titleSec 冒頭のタイトルの画面の秒
+ * @returns {{ start: number, end: number }[]}
+ */
+export function silentWindows(steps, lines, titleSec) {
+  const byIndex = new Map(lines.map((l) => [l.index, l]));
+  const voices = [];
+  let t = titleSec;
+  for (const st of steps) {
+    const l = byIndex.get(st.index);
+    if (l) {
+      const audio = typeof l.audioSec === "number" ? l.audioSec : Math.max(0, l.sec - CONST.sayPadSec);
+      voices.push({ start: t, end: t + audio });
+    }
+    t += st.sec + (st.stretchSec > 0 ? st.stretchSec : 0);
+  }
+  const out = [];
+  for (let i = 0; i + 1 < voices.length; i++) {
+    const start = voices[i].end + TRIM.voiceMarginSec;
+    const end = voices[i + 1].start - TRIM.voiceMarginSec;
+    if (end - start > TRIM.keepSec) out.push({ start: Number(start.toFixed(3)), end: Number(end.toFixed(3)) });
+  }
+  return out;
+}
+
+/**
+ * ffmpeg の freezedetect のログから、止まっている区間を返す（-ss で切り出した区間の中の時刻に windowStart を足す）。
+ * 終わりの無い区間（切り出しの最後まで止まっている）は windowStart + windowDur で閉じる
+ * @param {string} stderr @param {number} windowStart @param {number} windowDur
+ * @returns {{ start: number, end: number }[]}
+ */
+export function parseFreezes(stderr, windowStart, windowDur) {
+  const out = [];
+  let open = null;
+  for (const m of String(stderr).matchAll(/lavfi\.freezedetect\.freeze_(start|end):\s*(-?\d+(?:\.\d+)?)/g)) {
+    const v = Math.min(windowDur, Math.max(0, Number(m[2])));
+    if (m[1] === "start") open = v;
+    else if (open !== null) {
+      out.push({ start: windowStart + open, end: windowStart + v });
+      open = null;
+    }
+  }
+  if (open !== null) out.push({ start: windowStart + open, end: windowStart + windowDur });
+  return out.filter((f) => f.end > f.start);
+}
+
+/**
+ * 切る区間。声の無い区間と止まっている区間の重なりが keepSec を超えたら、重なりの前後に keepSec / 2 ずつ残して真ん中を切る。
+ * 端はコマ境界に内側へ丸める（切る長さが 1 コマに満たなければ切らない）
+ * @param {{ start: number, end: number }[]} windows @param {{ start: number, end: number }[]} freezes
+ * @returns {{ start: number, end: number }[]}
+ */
+export function cutRanges(windows, freezes) {
+  const f = TRIM.frameSec;
+  const out = [];
+  for (const w of windows) {
+    for (const z of freezes) {
+      const a = Math.max(w.start, z.start);
+      const b = Math.min(w.end, z.end);
+      if (b - a <= TRIM.keepSec) continue;
+      const start = Math.ceil(Number(((a + TRIM.keepSec / 2) / f).toFixed(6))) * f;
+      const end = Math.floor(Number(((b - TRIM.keepSec / 2) / f).toFixed(6))) * f;
+      if (end - start >= f - 1e-9) out.push({ start: Number(start.toFixed(2)), end: Number(end.toFixed(2)) });
+    }
+  }
+  out.sort((x, y) => x.start - y.start);
+  const merged = [];
+  for (const c of out) {
+    const last = merged[merged.length - 1];
+    if (last && c.start <= last.end) last.end = Math.max(last.end, c.end);
+    else merged.push({ ...c });
+  }
+  return merged;
+}
+
+/**
+ * 残す区間（切る区間の補集合）
+ * @param {{ start: number, end: number }[]} cuts @param {number} total
+ */
+export function keepSegments(cuts, total) {
+  const out = [];
+  let t = 0;
+  for (const c of cuts) {
+    if (c.start > t) out.push({ start: t, end: c.start });
+    t = c.end;
+  }
+  if (total > t) out.push({ start: t, end: total });
+  return out;
+}
+
+/**
+ * 残す区間だけを映像と声の両方からつなぐ graph（入力のラベル vin・ain → 出力 [v]・[a]）
+ * @param {{ start: number, end: number }[]} keeps @param {string} vin @param {string} ain
+ */
+export function cutGraph(keeps, vin, ain) {
+  const n = keeps.length;
+  const vs = keeps.map((_, i) => `[vk${i}]`).join("");
+  const as = keeps.map((_, i) => `[ak${i}]`).join("");
+  let g = `[${vin}]split=${n}${vs};[${ain}]asplit=${n}${as};`;
+  keeps.forEach((k, i) => {
+    const end = Number.isFinite(k.end) ? `:end=${k.end.toFixed(3)}` : "";
+    g += `[vk${i}]trim=start=${k.start.toFixed(3)}${end},setpts=PTS-STARTPTS[vc${i}];[ak${i}]atrim=start=${k.start.toFixed(3)}${end},asetpts=PTS-STARTPTS[ac${i}];`;
+  });
+  g += keeps.map((_, i) => `[vc${i}][ac${i}]`).join("") + `concat=n=${n}:v=1:a=1[v][a]`;
+  return g;
+}
+
+/**
+ * 切ったあとの時刻へ移す（その時刻より前に切った秒を引く）。切った区間の中の時刻は null
+ * @param {number} t @param {{ start: number, end: number }[]} cuts
+ */
+export function mapAfterCuts(t, cuts) {
+  let shift = 0;
+  for (const c of cuts) {
+    if (t >= c.end) shift += c.end - c.start;
+    else if (t > c.start) return null;
+  }
+  return t - shift;
+}
+
+/**
+ * 声の始まり（silencedetect の silence_end）。最初から鳴っていれば 0 を先頭に入れる
+ * @param {string} ff @param {string} file
+ */
+export function voiceOnsets(ff, file) {
+  const r = ffmpeg(ff, ["-hide_banner", "-i", file, "-vn", "-af", "silencedetect=n=-40dB:d=0.3", "-f", "null", "-"]);
+  const ends = [...r.stderr.matchAll(/silence_end:\s*(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+  const firstStart = /silence_start:\s*(-?\d+(?:\.\d+)?)/.exec(r.stderr);
+  if (!firstStart || Number(firstStart[1]) > 0.05) ends.unshift(0);
+  return ends;
+}
+
+/**
+ * 映像だけ・声だけの長さ（デコードして読み流した最後の time=。-c copy は B フレームの並びで映像が 3 コマほど短く出るので使わない）。読めなければ null
+ * @param {string} ff @param {string} file @param {"v" | "a"} kind
+ */
+export function streamSec(ff, file, kind) {
+  const r = ffmpeg(ff, ["-hide_banner", "-i", file, "-map", `0:${kind}:0`, "-f", "null", "-"]);
+  const all = [...r.stderr.matchAll(/time=(\d+):(\d{2}):(\d{2}(?:\.\d+)?)/g)];
+  if (!all.length) return null;
+  const m = all[all.length - 1];
+  return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+}
+
+/**
+ * 切る前と後の同期の確かめ（機械）。①映像と声の長さが syncTolSec 以内 ②切る前の声の始まりを切った秒だけ前へ移した位置と、
+ * 切った後の声の始まりが、数も位置（syncTolSec 以内）も合う
+ * @param {{ videoSec: number | null, audioSec: number | null, before: number[], after: number[], cuts: { start: number, end: number }[] }} o
+ * @returns {string | null} 合わないときの理由（合えば null）
+ */
+export function syncProblem(o) {
+  if (o.videoSec === null || o.audioSec === null) return "映像か声の長さを読めません";
+  if (Math.abs(o.videoSec - o.audioSec) > TRIM.syncTolSec + 1e-9) return `映像 ${o.videoSec.toFixed(2)} 秒と声 ${o.audioSec.toFixed(2)} 秒の長さが合いません`;
+  const expected = o.before.map((t) => mapAfterCuts(t, o.cuts));
+  if (expected.some((t) => t === null)) return "切った区間の中で声が始まっています";
+  if (expected.length !== o.after.length) return `声の始まりの数が切る前（${expected.length}）と後（${o.after.length}）で違います`;
+  for (let i = 0; i < expected.length; i++) {
+    if (Math.abs(expected[i] - o.after[i]) > TRIM.syncTolSec + 1e-9) return `${i + 1} 文目の声の始まりが ${Math.abs(expected[i] - o.after[i]).toFixed(2)} 秒ずれます`;
+  }
+  return null;
+}
+
+/**
+ * できあがった mp4 の、声の無い区間の中だけを freezedetect で調べ、止まっている区間を返す
+ * @param {string} ff @param {string} file @param {{ start: number, end: number }[]} windows
+ */
+export function freezesIn(ff, file, windows) {
+  const out = [];
+  for (const w of windows) {
+    const dur = w.end - w.start;
+    const r = ffmpeg(ff, ["-hide_banner", "-ss", w.start.toFixed(3), "-t", dur.toFixed(3), "-i", file, "-an", "-vf", `freezedetect=n=${TRIM.freezeNoise}:d=${TRIM.freezeMinSec}`, "-f", "null", "-"]);
+    out.push(...parseFreezes(r.stderr, w.start, dur));
+  }
+  return out;
+}
+
 /** エラーの先頭の 1 行（Playwright の長い呼び出しの記録は出さない） */
 export function firstLine(e) {
   const m = e instanceof Error ? e.message : String(e);
@@ -363,6 +551,8 @@ async function muxOne(scenario, video, studio, { crfOpt, maxBytes }) {
     titleFrame: path.join(p.work, `.title-${slug}-${process.pid}.jpg`),
     aligned: path.join(p.work, `.${slug}-aligned-${process.pid}.wav`),
     tmp: path.join(p.work, `.${slug}-${process.pid}.mp4`),
+    precut: path.join(p.work, `.${slug}-precut-${process.pid}.mp4`),
+    trim: path.join(p.work, `${slug}.trim.json`),
     mp4: vf.mp4,
     poster: vf.poster,
   };
@@ -370,6 +560,7 @@ async function muxOne(scenario, video, studio, { crfOpt, maxBytes }) {
   fs.rmSync(files.mp4, { force: true });
   fs.rmSync(files.poster, { force: true });
   fs.rmSync(files.first, { force: true });
+  fs.rmSync(files.trim, { force: true });
 
   const narration = readJsonOr(files.narration, EXIT.LOGIN, `声の原稿（${vf.names.narration}）がありません`, `先に声を作ってください: ${narrateLine}`);
   assertNarrationFresh(scenario, narration, studio, video);
@@ -432,20 +623,24 @@ async function muxOne(scenario, video, studio, { crfOpt, maxBytes }) {
       });
     }
 
-    const encode = (crf) => {
+    const encode = (crf, cuts = []) => {
+      const vOut = cuts.length ? "vx" : "v";
       fs.rmSync(files.tmp, { force: true });
       // 本編（録画＋最後のクレジット）。タイトルの画面があれば、同じ大きさ・25 fps・yuv420p にそろえて頭につなぐ（concat）。
       // 声は loudnorm のあと、タイトルの秒の無音を前につなぐ（タイトルの間は無音）
       const body =
         `[0:v]scale=${size.width}:${size.height}:force_original_aspect_ratio=decrease,pad=${size.width}:${size.height}:(ow-iw)/2:(oh-ih)/2,setsar=1[v0];` +
-        `[v0][1:v]overlay=0:0:enable='gte(t,${creditAt.toFixed(3)})',format=yuv420p${titleSec > 0 ? ",fps=25[vb]" : "[v]"};`;
+        `[v0][1:v]overlay=0:0:enable='gte(t,${creditAt.toFixed(3)})',format=yuv420p${titleSec > 0 ? ",fps=25[vb]" : cuts.length ? ",fps=25[vx]" : "[v]"};`;
       const title =
         titleSec > 0
           ? `[3:v]scale=${size.width}:${size.height},setsar=1,fps=25,format=yuv420p,trim=duration=${titleSec.toFixed(3)},` +
-            `fade=t=out:st=${(titleSec - fadeSec).toFixed(3)}:d=${fadeSec.toFixed(3)}:color=${TITLE_BG.replace("#", "0x")}[vt];[vt][vb]concat=n=2:v=1:a=0[v];`
+            `fade=t=out:st=${(titleSec - fadeSec).toFixed(3)}:d=${fadeSec.toFixed(3)}:color=${TITLE_BG.replace("#", "0x")}[vt];[vt][vb]concat=n=2:v=1:a=0[${vOut}];`
           : "";
       const audio = audioGraph(titleSec);
-      const graph = body + title + audio;
+      const audioOut = cuts.length ? audio.replace(/\[a\]$/, "[ax]") : audio;
+      // 0.4.0 G: 切る区間があれば、映像と声の両方から同じ区間を切ってつなぐ（元の録画からエンコードし直す＝画質の劣化は 1 回分）。
+      // 最後の区間も終わりを書く（クレジットの画像は -loop 1 で終わりが無く、重ねた映像も -t まで続くため）
+      const graph = body + title + audioOut + (cuts.length ? ";" + cutGraph(keepSegments(cuts, dur + titleSec), "vx", "ax") : "");
       const r = ffmpeg(ff, [
         "-y", "-hide_banner", "-loglevel", "error",
         "-ss", ss.toFixed(3), "-i", files.webm,
@@ -506,11 +701,42 @@ async function muxOne(scenario, video, studio, { crfOpt, maxBytes }) {
       fail(EXIT.FAIL, `先頭のコマが単色です（分散 ${firstVar.toFixed(2)}。カーテンが残っています）。動画は残していません`, `録画し直してください: ${recordLine}`);
     }
 
+    // 0.4.0 G: 声も動きも無い間を詰める（声の無い区間 ∩ 映像が止まっている区間が TRIM.keepSec を超えた分）。
+    // 上の長さの検査は詰める前に通している（G が A の再発を隠さないよう、録画の数字は詰める前のまま）
+    const allSteps = plan ?? videoTimeline(view, narration).map((t) => ({ index: t.index, sec: t.sec ?? 0, stretchSec: 0 }));
+    const windows = silentWindows(allSteps, Array.isArray(narration?.lines) ? narration.lines : [], titleSec);
+    const cuts = windows.length ? cutRanges(windows, freezesIn(ff, files.tmp, windows)) : [];
+    let finalSec = mp4Sec;
+    let trimNote = "詰めた間: なし";
+    if (cuts.length) {
+      const cutSec = Number(cuts.reduce((a, c) => a + (c.end - c.start), 0).toFixed(2));
+      const before = voiceOnsets(ff, files.tmp);
+      fs.renameSync(files.tmp, files.precut);
+      bytes = encode(crf, cuts);
+      const after = voiceOnsets(ff, files.tmp);
+      const problem = syncProblem({ videoSec: streamSec(ff, files.tmp, "v"), audioSec: streamSec(ff, files.tmp, "a"), before, after, cuts });
+      if (problem) {
+        // 同期が確かめられないときは、詰めない動画のまま残す（声と映像がずれた動画は出さない）
+        fs.rmSync(files.tmp, { force: true });
+        fs.renameSync(files.precut, files.tmp);
+        bytes = fs.statSync(files.tmp).size;
+        trimNote = `注意: 間を詰めると声と映像の同期が確かめられなかったので、詰めずに残しました（${problem}）`;
+      } else {
+        fs.rmSync(files.precut, { force: true });
+        finalSec = durationOf(ff, files.tmp) ?? mp4Sec - cutSec;
+        const ratio = cutSec / mp4Sec;
+        trimNote = `詰めた間: ${cuts.length} か所・合計 ${cutSec.toFixed(2)} 秒（詰める前の ${cuts.map((c) => `${c.start.toFixed(2)}〜${c.end.toFixed(2)} 秒`).join("・")}。声も動きも無い間を ${TRIM.keepSec} 秒まで）`;
+        if (ratio > TRIM.warnRatio) trimNote += `\n注意: 詰めた秒が動画の ${Math.round(ratio * 100)}% あります（声の無い操作が多い台本です。references/scenario.md の 9 章）`;
+        fs.writeFileSync(files.trim, JSON.stringify({ cuts, cutSec, beforeSec: Number(mp4Sec.toFixed(2)), afterSec: Number(finalSec.toFixed(2)) }, null, 2) + "\n");
+      }
+    }
+    const cutTotal = finalSec < mp4Sec ? mp4Sec - finalSec : 0;
+
     fs.renameSync(files.tmp, files.mp4);
 
     // poster: 最後の場面（クレジットが出る直前）の 1 コマ
     // 0.3.6: タイトルの画面ではなく本編の 1 コマ（タイトルの秒だけ後ろ）
-    const at = titleSec + (creditAt > 0.2 ? creditAt - 0.1 : dur / 2);
+    const at = Math.max(0, titleSec + (creditAt > 0.2 ? creditAt - 0.1 : dur / 2) - cutTotal);
     const pr = ffmpeg(ff, ["-y", "-v", "error", "-ss", at.toFixed(3), "-i", files.mp4, "-frames:v", "1", "-q:v", "3", files.poster]);
     let posterNote = "無し（最後の場面が単色でした）";
     if (pr.status === 0 && fs.existsSync(files.poster)) {
@@ -525,6 +751,7 @@ async function muxOne(scenario, video, studio, { crfOpt, maxBytes }) {
     console.log(`できました: output/${slug}.mp4`);
     console.log(`  長さ ${mp4Sec.toFixed(2)} 秒（声 ${wavSec.toFixed(2)} 秒・差 ${gap.toFixed(2)} 秒）・大きさ ${(bytes / 1048576).toFixed(2)} MB・CRF ${crf}・${dim[1]}x${dim[2]}`);
     console.log(`  poster: ${posterNote}`);
+    console.log(cutTotal > 0 ? `${trimNote}\n  詰めたあとの長さ ${finalSec.toFixed(2)} 秒（上の長さは詰める前）` : trimNote);
     console.log(titleSec > 0 ? `  タイトルの画面: 最初の ${titleSec} 秒に「${titleText.title}」${titleText.sub ? `（下に小さく「${titleText.sub}」）` : ""}・声はそのあとから` : "  タイトルの画面: なし（titleCard: false）");
     console.log(`  クレジット: 最後の ${CREDIT_SEC} 秒に「${credit}」（画面の右下）`);
     console.log(`  声の大きさ: loudnorm（I=-16・TP=-1.5）でそろえました`);
@@ -536,6 +763,7 @@ async function muxOne(scenario, video, studio, { crfOpt, maxBytes }) {
     throw e;
   } finally {
     fs.rmSync(files.tmp, { force: true });
+    fs.rmSync(files.precut, { force: true });
     fs.rmSync(files.png, { force: true });
     fs.rmSync(files.titlePng, { force: true });
     fs.rmSync(files.titleFrame, { force: true });

@@ -38,9 +38,13 @@
  * - hide の確認（0.3.9）: 撮る直前に、写さない要素（hide）を隠す <style> が本当に効いているか（lib の hideState。sheet と規則が
  *   入っている・当たる要素が全部見えない）を確かめ、効いていなければ撮らずに止める（終了コード 3。そのカットの画像は出さない）。
  *   ブラウザは lib が bypassCSP: true で開くので、ページのセキュリティ設定（CSP）があっても入る
+ * - 読み込み中を撮らない（0.4.0）: goto のあとも lib の runSteps が画面が落ち着くまで待つ。そのうえで枠を測る前に、見えている
+ *   読み込み中の印（lib の loadingSigns。短い文字の「読み込み中」など・aria-busy・role="progressbar"）が消えるのを
+ *   LOADING_WAIT_MS（5 秒）まで待ち、残っていれば撮らずに止める（終了コード 3）。台本の app.ignoreLoading: true で外せる。
+ *   押したあと・goto のあとの待ちが上限に当たったら、終わっていない通信を「注意:」の 1 行で出す（lib の quietTimeoutText）
  *
  * 終了コード: 0 成功／1 台本の誤り・--only の指定違い／2 ログインできない・前のカットの値が無い／
- *   3 押す・待つ対象が 0 件・押す対象が 2 件以上・押さないもの・待ちの時間切れ・hide が効いていない（枠の対象が 0 件は外して 0）／4 Playwright・chromium が無い
+ *   3 押す・待つ対象が 0 件・押す対象が 2 件以上・押さないもの・待ちの時間切れ・hide が効いていない・読み込み中が消えない（枠の対象が 0 件は外して 0）／4 Playwright・chromium が無い
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -79,12 +83,21 @@ import {
   scrollInnerToShow,
   scrollNearestBy,
   settle,
+  quietTimeoutText,
+  waitLoadingGone,
+  LOADING_HINT,
+  LOADING_WAIT_MS,
   studioDir,
   studioPaths,
   writeMarksRecord,
   writeSecretJson,
   writeSession,
   quotePath,
+  restorePendingLedger,
+  holdLedgerLock,
+  checkOpenGuard,
+  endOpenGuard,
+  isAllowedConfirm,
 } from "./lib.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
@@ -356,6 +369,26 @@ main(async () => {
     timeoutMs = Number(opts["timeout-ms"]);
     if (!Number.isInteger(timeoutMs) || timeoutMs < 1000) fail(EXIT.USAGE, "--timeout-ms には 1000 以上の整数（ミリ秒）を書いてください");
   }
+  const p = ensureStudioDirs(studio);
+  // 1.35: 控え帳の鍵（work/created.lock）を、走り始めてから終わりまで持つ（控え帳が無くても。操作して見せる record が鍵を持って
+  // 一時データを作っている間に、同じアプリを同時に動かして撮らないため）。控え戻しもこの鍵の中で行う。終わりと失敗のときに外す
+  // （プロセスの終わりにも外す）。ほかの撮影が動いていれば「ほかの撮影が動いています」で止まる
+  const releaseLock = holdLedgerLock(studio);
+  try {
+    return await shootLocked({ opts, studio, scenario, cuts, timeoutMs, p });
+  } finally {
+    releaseLock();
+  }
+});
+
+/**
+ * shoot の中身（控え帳の鍵を持って呼ぶ）
+ * @param {{ opts: Record<string, any>, studio: string, scenario: any, cuts: any[], timeoutMs: number, p: any }} a
+ */
+async function shootLocked({ opts, studio, scenario, cuts, timeoutMs, p }) {
+  // 0.4.0 E: 前の回の控え（操作して見せたまま戻せなかったもの）を、ほかの何よりも先に戻す（済むまで先に進まない）。
+  // 1.35: 確定の記録による止めより前に置く（旧=止めの後ろ。確定の記録があると控えが戻らないまま止まっていた）
+  await restorePendingLedger(studio, scenario);
   // 0.3.7: 前の回の確定の記録（この回に押した分は入れない。同じ回の中で同じボタンを続けて押す台本は止めない）。
   // 台本から分かるものは、ログインの状態・画像を捨てる前に止める
   const prevConfirms = new Map(cuts.map((c) => [c.slug, readConfirmRecord(studio, "shoot", c.slug)]));
@@ -367,7 +400,6 @@ main(async () => {
       confirmAgainHint(studio, cuts, again.map((x) => x.cut.slug)),
     );
   }
-  const p = ensureStudioDirs(studio);
   const stateFile = (roleName) => path.join(p.state, `${roleName}.json`);
   const dropState = (roleName) => {
     if (fs.existsSync(stateFile(roleName))) fs.unlinkSync(stateFile(roleName));
@@ -479,15 +511,22 @@ main(async () => {
     return shot.map((s) => s.slug);
   };
 
+  /** いま撮っているカットの場所（止まったときの取り消しの確かめの文に使う） */
+  let curWhere = cuts.length ? `cuts[${cuts[0].slug}]` : "cuts";
   try {
     for (const cut of cuts) {
       const where = `cuts[${cut.slug}]`;
+      curWhere = where;
       const r = await open(cut.role);
       const vp = scenario.viewports[scenario.roles[cut.role].viewport];
       const vars = { ...r.vars, ...readSession(studio) };
       const hooks = {
         // 0.3.7: 台本から分からなかった（名前の無い対象の）確定も、押す直前に前の回の記録と照らす
         beforeClick: ({ name }) => {
+          // 1.35 E: 操作して見せるとき、写真では押してよいボタンも押さない（nameMatches で書いた手順も、実際の名前で確かめる）
+          if (scenario.app.operate !== null && typeof scenario.app.operate === "object" && isAllowedConfirm(scenario, name)) {
+            throw new TorisetsuError(EXIT.FAIL, `${where}: 操作して見せるとき（app.operate）、書き換えるボタン「${name}」を押すのは動画の中だけです。写真では押さないので、押す前に止めました`, "このカットの押す手順を消し、枠（marks）で説明してください");
+          }
           const hit = recordedPress(prevConfirms.get(cut.slug), name);
           if (!hit) return;
           const e = new TorisetsuError(EXIT.FAIL, confirmAgainMessage(where, hit), confirmAgainHint(studio, cuts, [cut.slug]));
@@ -502,6 +541,11 @@ main(async () => {
           // 0.3.7: その場で記録する（このあと止まっても、次の回に同じ確定を押さないように）
           addConfirmRecord(studio, "shoot", { slug: cut.slug, role: cut.role, button: name, line });
         },
+        // 0.4.0: 待ちが上限に当たったら、終わっていない通信を 1 行で出す（止めない）
+        onQuietTimeout: ({ index, settled }) => {
+          const text = quietTimeoutText(settled);
+          if (text) console.log(`注意: ${where}.steps[${index}]: ${text}`);
+        },
       };
       await runSteps(r.page, cut.steps, { scenario, studio, role: cut.role, vars, where: `${where}.steps`, browser, timeoutMs, hooks, enforceWrites: true });
       const patch = {};
@@ -509,6 +553,11 @@ main(async () => {
       if (Object.keys(patch).length) {
         writeSession(studio, patch);
         Object.assign(r.vars, patch);
+      }
+      // 0.4.0: 読み込み中の表示が残っていたら、消えるまで待つ（枠を測る前。待つあいだに画面の並びが変わるため）。残れば撮らずに止める
+      const lw = await waitLoadingGone(r.page, scenario);
+      if (lw.left.length) {
+        fail(EXIT.FAIL, `${where}: 画面に読み込み中の表示（${lw.left.join("・")}）が ${Math.round(LOADING_WAIT_MS / 1000)} 秒たっても残っているので、撮らずに止めました`, LOADING_HINT);
       }
 
       const { boxes, outside, many, missing, hidden } = await measureMarks(r.page, cut, vars, vp, `${where}.marks`, timeoutMs);
@@ -551,10 +600,29 @@ main(async () => {
         path.join(tmp, `${cut.slug}.marks.json`),
         JSON.stringify({ slug: cut.slug, role: cut.role, viewport: vp, marks: boxes.map((m, i) => ({ j: m.j, n: m.n, label: m.label, box: m.box, ...drawn[i] })), dropped: droppedJ, leftAfter: left }, null, 2) + "\n",
       );
+      // 1.35: 開くだけのボタンを押したあと、撮る間に出た書き込みを取り消していれば止める（取り消しはこの回の終わりまで張ったまま）
+      await checkOpenGuard(r.page, where);
       shot.push({ slug: cut.slug, tmpFile, dropped: droppedJ });
       console.log(`撮りました: output/${cut.slug}.png（${cut.title}・枠 ${boxes.length}${droppedJ.length ? `・外した枠 ${droppedJ.length}` : ""}）`);
     }
-  } catch (e) {
+    // 1.35: 撮影の終わりで、開くだけのボタンの書き込みの取り消しを確かめてから外す（取り消していれば、画像を出さずに止める）
+    for (const r of opened.values()) await endOpenGuard(r.page, `cuts[${cuts[cuts.length - 1].slug}]`);
+  } catch (e0) {
+    let e = e0;
+    // 1.35 T9: 開くだけのボタン（app.opens）のあと、click 以外の手順（waitText の時間切れなど）や runSteps のあと（読み込み中・枠・
+    // hide・撮影）の誤りで止まっても、その間に取り消した書き込みがあれば、元の誤りより先にそれで止める（record の止まったときと同じ）。
+    // 取り消しのエラーは forbid なので、撮れた分も output/ に出さない。確かめ自体の失敗（ページが閉じたなど）では元の誤りを隠さない
+    // すでに押さないもの・取り消しで止まっているとき（forbid）は、そのまま（同じ取り消しを 2 度言わない）
+    for (const r of e0 instanceof TorisetsuError && e0.forbid ? [] : opened.values()) {
+      try {
+        await checkOpenGuard(r.page, curWhere);
+      } catch (ge) {
+        if (ge instanceof TorisetsuError && ge.forbid) {
+          e = ge;
+          break;
+        }
+      }
+    }
     const forbid = e instanceof TorisetsuError && e.forbid;
     if (forbid) {
       for (const s of shot) fs.rmSync(s.tmpFile, { force: true });
@@ -593,4 +661,4 @@ main(async () => {
   if (fullRun) console.log("ログイン: 全部のカットを撮ったので、どの役も新しくログインしました（前の回の会員は使っていません）");
   console.log(`state/session.json に入っている値の名前: ${keys.join("・") || "（なし）"}`);
   return EXIT.OK;
-});
+}

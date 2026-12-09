@@ -51,20 +51,35 @@ export const READING_FIXES = Object.freeze([
   ["右下", "みぎした"],
   ["左下", "ひだりした"],
   ["押下", "おうか"],
+  // 0.4.0 H: 美容室・予約の画面でよく読み違える語（「施術」を「しじつ」、「行を押す」を「くだりをおす」と読んだ）。
+  // 「行」1 文字は置き換えない（旅行・銀行・行います・実行を壊す）。漢字が前に付かない「行を押す・クリック・タップ・選ぶ」と「各行」だけ
+  ["施術", "せじゅつ"],
+  ["予約枠", "よやくわく"],
+  ["各行", "かくぎょう"],
+  [/(?<![㐀-鿿々])行を(?=押|クリック|タップ|選)/gu, "ぎょうを"],
 ]);
 
 /**
- * 声のアプリに送る文と、当てた置き換え
+ * 声のアプリに送る文と、当てた置き換え。台本の app.readings（0.4.0 H）の語を先に当て、そのあと置き換え表を当てる
  * @param {{ say: string, sayReading?: string }} step
+ * @param {Record<string, string>} [extra] 台本の app.readings（語 → 読み）
  * @returns {{ text: string, how: "reading" | "fixed" | "as-is", fixes: [string, string][] }}
  */
-export function readingFor(step) {
+export function readingFor(step, extra) {
   if (typeof step.sayReading === "string" && step.sayReading.trim() !== "") return { text: step.sayReading, how: "reading", fixes: [] };
   let text = step.say;
   /** @type {[string, string][]} */
   const fixes = [];
-  for (const [from, to] of READING_FIXES) {
-    if (text.includes(from)) {
+  const own = extra && typeof extra === "object" ? Object.entries(extra).filter(([k, v]) => typeof k === "string" && k && typeof v === "string" && v) : [];
+  own.sort((a, b) => b[0].length - a[0].length);
+  for (const [from, to] of [...own, ...READING_FIXES]) {
+    if (from instanceof RegExp) {
+      const hit = text.match(from);
+      if (hit) {
+        text = text.replace(from, to);
+        fixes.push([hit[0], to]);
+      }
+    } else if (text.includes(from)) {
       text = text.split(from).join(to);
       fixes.push([from, to]);
     }
@@ -251,12 +266,43 @@ export async function narrate(argv) {
   }
 
   const multi = scenario.videoMode === "multi";
+  // 0.4.0 H: --check-readings は声を作らず、声のアプリの読み（audio_query の kana）を文ごとに出すだけ（ファイルは書かない）
+  if (opts["check-readings"]) {
+    for (const video of videos) {
+      if (multi) console.log(`--- 動画 ${video.slug}（${video.title}・章 ${video.chapter}）`);
+      await checkReadings(scenario, video);
+    }
+    console.log('読み間違いがあれば、台本の app.readings に { "語": "よみ" } を足して、もう一度 --check-readings で確かめてから声を作ります（references/scenario.md の 9 章）');
+    return EXIT.OK;
+  }
   for (const video of videos) {
     if (multi) console.log(`--- 動画 ${video.slug}（${video.title}・章 ${video.chapter}）`);
     await narrateOne(scenario, video, studio);
   }
   if (multi && videos.length > 1) console.log(`声を作った動画: ${videos.map((v) => v.slug).join("・")}（${videos.length} 本）`);
   return EXIT.OK;
+}
+
+/**
+ * 動画 1 本の文ごとの読み（声のアプリが返す kana）を出す。声は作らない
+ * @param {any} scenario @param {any} video
+ */
+async function checkReadings(scenario, video) {
+  const engine = voiceEngine({ ...scenario, video });
+  await call(engine, "/version", { timeoutMs: 5000 });
+  const speakers = await (await call(engine, "/speakers")).json();
+  if (!Array.isArray(speakers)) fail(EXIT.FAIL, `${engine.engineName} の /speakers の形が想定と違います`);
+  const { styleId } = pickVoice(speakers, video.voice, engine.engineName);
+  let n = 0;
+  for (const st of video.steps) {
+    if (typeof st.say !== "string") continue;
+    n++;
+    const r = readingFor(st, scenario.app?.readings);
+    const q = await (await call(engine, `/audio_query?speaker=${encodeURIComponent(styleId)}&text=${encodeURIComponent(r.text)}`, { method: "POST" })).json();
+    const kana = typeof q?.kana === "string" ? q.kana : "（読みが返りませんでした）";
+    console.log(`${n} 文目: ${st.say}`);
+    console.log(`  読み: ${kana}${r.how === "as-is" ? "" : `（置き換えた文: ${r.text}）`}`);
+  }
 }
 
 /**
@@ -296,7 +342,7 @@ async function narrateOne(scenario, video, studio) {
     if (typeof st.say !== "string") continue;
     n++;
     const nn = String(n).padStart(2, "0");
-    const r = readingFor(st);
+    const r = readingFor(st, scenario.app?.readings);
     if (r.how === "reading") console.log(`${n} 文目: 読み上げ用の表記を使います（${r.text}）`);
     for (const [from, to] of r.fixes) console.log(`${n} 文目: 読みを置き換えました ${from} → ${to}`);
     const q = await (await call(engine, `/audio_query?speaker=${encodeURIComponent(styleId)}&text=${encodeURIComponent(r.text)}`, { method: "POST" })).json();
@@ -343,7 +389,7 @@ async function narrateOne(scenario, video, studio) {
   }
   totalSec = Number(totalSec.toFixed(3));
   if (totalSec > video.maxSec) {
-    fail(EXIT.USAGE, `動画の長さが ${totalSec.toFixed(1)} 秒になり、上限 ${video.maxSec} 秒を超えます`, `原稿を短くするか、sleep の秒を減らしてください（上限は ${scenario.videoMode === "multi" ? `videos[${video.slug}].maxSec` : "video.maxSec"}）`);
+    fail(EXIT.USAGE, `動画の長さが ${totalSec.toFixed(1)} 秒になり、上限 ${video.maxSec} 秒を超えます`, `説明は削らずに、${scenario.videoMode === "multi" ? `videos[${video.slug}].maxSec` : "video.maxSec"} を ${Math.ceil(totalSec)} 秒以上に上げてください（冒頭のタイトルの画面と合わせて 1 本 ${CONST.maxVideoSecCap} 秒・全部で ${CONST.maxVideosTotalSec} 秒まで）。それでも収まらなければ、章ごとに動画を分けます（references/scenario.md の 9 章）。長すぎる sleep があれば 1.0 秒に減らしてください`);
   }
   fs.writeFileSync(files.wav, buildWav(Buffer.concat(chunks)));
 

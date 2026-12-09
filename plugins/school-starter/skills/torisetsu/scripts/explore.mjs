@@ -21,7 +21,8 @@
  * - 要素は押さない・入力しない。開くのは見えている <a href> の同じオリジンのページだけ（page.goto で開く）
  * - 例外は --login-button の 1 回だけ（名前に「ログイン」「login」「sign in」が入ったボタンに限る。lib の runSteps で
  *   名前が完全一致する 1 つだけを押す）。GET/HEAD 以外を通すのも、その 1 回の直後（画面が移るまで）だけ
- * - もう 1 つの例外は --press のボタン（最大 3 つ。lib の runSteps で名前が完全一致する 1 つだけを押す）。名前に
+ * - もう 1 つの例外は --press のボタン（最大 3 つ。lib の runSteps で名前が完全一致する 1 つだけを押す。--press-has は名前にその文字を
+ *   含む見えている押せるボタンの最初の 1 つで、押す前に実際の名前も押さない語と照合する・0.4.0）。名前に
  *   PRESS_FORBID_WORDS（確定・送信・保存・登録・キャンセル・削除 など）か台本の forbid.buttons の語が入っていたら、
  *   ブラウザを開く前に止める（押す要素の実際の名前も runSteps が押す前に照合する）。押している間も GET/HEAD 以外は
  *   止める。止めた要求が出たら、その段を記録して、その先は押さない
@@ -71,6 +72,12 @@ import {
   studioPaths,
   toHideCss,
   quotePath,
+  restorePendingLedger,
+  holdLedgerLock,
+  readLedger,
+  forbidButtons,
+  forbidButtonHit,
+  pagePathKey,
 } from "./lib.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
@@ -140,6 +147,7 @@ export const PRESS_FORBID_WORDS = Object.freeze([
   "支払",
   "決済",
   "予約する",
+  "取り消",
   "送る",
   "変更",
   "更新",
@@ -161,11 +169,15 @@ export const PRESS_FORBID_WORDS = Object.freeze([
 /**
  * --press のボタンの名前が押さない語に当たるか（当たった語。当たらなければ ""）
  * @param {string} name
- * @param {string[]} [scenarioButtons] 台本の forbid.buttons
+ * @param {any[]} [scenarioButtons] 台本の forbid.buttons（文字は部分一致・{ "exact": "…" } は名前が同じものだけ。1.35）
  */
 export function pressForbiddenWord(name, scenarioButtons = []) {
   const n = normalizeForMatch(name).toLowerCase();
   for (const w of [...PRESS_FORBID_WORDS, ...scenarioButtons]) {
+    if (w !== null && typeof w === "object") {
+      if (forbidButtonHit(w, name)) return String(w.exact);
+      continue;
+    }
     const nw = normalizeForMatch(String(w)).toLowerCase();
     if (nw && n.includes(nw)) return String(w);
   }
@@ -188,6 +200,32 @@ export function pressArgs(argv) {
     } else if (a.startsWith("--press=")) out.push(a.slice("--press=".length));
   }
   return out;
+}
+
+/**
+ * 引数から --press（名前が完全一致）と --press-has（名前にその文字を含む最初の 1 つ・0.4.0）を書いた順に取り出す。
+ * 名前が日やデータで変わるボタン（「12月10日 山田 10:00」のような予約の行）の小窓を探索で開くため
+ * @param {string[]} argv
+ * @returns {{ text: string | true, has: boolean }[]} 値が無いものは text: true
+ */
+export function pressSpecs(argv) {
+  /** @type {{ text: string | true, has: boolean }[]} */
+  const out = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--press" || a === "--press-has") {
+      const has = a === "--press-has";
+      if (i + 1 < argv.length && !argv[i + 1].startsWith("--")) out.push({ text: argv[++i], has });
+      else out.push({ text: true, has });
+    } else if (a.startsWith("--press=")) out.push({ text: a.slice("--press=".length), has: false });
+    else if (a.startsWith("--press-has=")) out.push({ text: a.slice("--press-has=".length), has: true });
+  }
+  return out;
+}
+
+/** 正規表現の特別な文字を、そのままの文字として扱えるようにする */
+function escapeRe(text) {
+  return String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /** 2 つの画面の大きさ（リンクを集めるのは desktop） */
@@ -393,7 +431,8 @@ export function groupLinks(links, counts) {
  * 探索で開いたページのリンクから、その役のメニュー（ナビゲーションのリンク）を決める（0.3.6）。
  * メニューとみなすのは、辿れるリンク（壊す語・?・/api/・/auth/・アプリの外・台本の forbid.paths は辿らないので入らない）のうち、
  * ナビゲーション（nav・header・aside）の中にあるもの、または、フッターの外で、開いたページの半分以上（2 ページ以上）に出るもの。
- * フッターの中だけのリンク（利用規約・プライバシーポリシーなど）は入れない。同じ行き先は 1 つにまとめる（名前は nav の中のリンクを優先。なければ最初の名前）
+ * フッターの中だけのリンク（利用規約・プライバシーポリシーなど）は入れない。同じ行き先は 1 つにまとめる（名前は nav の中のリンクを優先。なければ最初の名前。
+ * 1.35: 末尾の /index.html・.html・/ の違いは同じ行き先。開いたかも同じそろえ方で見る）
  * @param {{ name: string, nav?: boolean, core?: boolean, foot?: boolean, hid?: boolean, path: string | null }[][]} perPage 開いたページごとのリンク（path は辿る行き先。辿らないものは null）
  * @param {string[]} openedPaths 開いたページの path
  * @returns {{ name: string, path: string, opened: boolean }[]}
@@ -426,11 +465,14 @@ export function menusOf(perPage, openedPaths) {
   const keep = new Map();
   for (const m of by.values()) {
     if (!(m.nav || m.pages >= need)) continue;
-    const had = keep.get(m.path);
-    if (!had) keep.set(m.path, { m, at: keep.size });
-    else if (m.core && !had.m.core) keep.set(m.path, { m, at: had.at });
+    // 1.35 T9: 静的な配信の /x と /x.html（/x/ と /x/index.html）は同じ行き先（pagePathKey でそろえる）
+    const key = pagePathKey(m.path);
+    const had = keep.get(key);
+    if (!had) keep.set(key, { m, at: keep.size });
+    else if (m.core && !had.m.core) keep.set(key, { m, at: had.at });
   }
-  for (const { m } of [...keep.values()].sort((a, b) => a.at - b.at)) out.push({ name: m.name, path: m.path, opened: openedPaths.includes(m.path) });
+  const openedKeys = new Set(openedPaths.map(pagePathKey));
+  for (const { m } of [...keep.values()].sort((a, b) => a.at - b.at)) out.push({ name: m.name, path: m.path, opened: openedKeys.has(pagePathKey(m.path)) });
   return out;
 }
 
@@ -608,7 +650,7 @@ export async function explore(argv) {
   const t0 = Date.now();
   const { opts } = parseArgs(argv);
   const usage =
-    "使い方: node <torisetsu>/scripts/explore.mjs --url <URL>（ログイン前）か --role <役> [--start <path>]（台本の login で入る）か --login-path <path> --login-button <ボタンの名前> --as <名前> [--url <URL>] [--start <path>]（ログインのボタンを 1 回だけ押して入る）。どれにも [--press <ボタンの名前>]（最大 3 回・書いた順に押して先の画面を記録）を足せる。共通: [--studio <作業フォルダ>] [--max-pages 24] [--depth 3] [--budget-sec 120]";
+    "使い方: node <torisetsu>/scripts/explore.mjs --url <URL>（ログイン前）か --role <役> [--start <path>]（台本の login で入る）か --login-path <path> --login-button <ボタンの名前> --as <名前> [--url <URL>] [--start <path>]（ログインのボタンを 1 回だけ押して入る）。どれにも [--press <ボタンの名前>]（最大 3 回・書いた順に押して先の画面を記録）を足せる。名前が日やデータで変わるボタンは [--press-has <名前に含まれる文字>]（その文字を含む最初の 1 つ）。共通: [--studio <作業フォルダ>] [--max-pages 24] [--depth 3] [--budget-sec 120]";
   const hasUrl = typeof opts.url === "string" && opts.url !== "";
   const hasRole = typeof opts.role === "string" && opts.role !== "";
   const hasPress = opts["login-path"] !== undefined || opts["login-button"] !== undefined || opts.as !== undefined;
@@ -636,11 +678,12 @@ export async function explore(argv) {
   }
   if (opts.start !== undefined && !hasRole && !press) fail(EXIT.USAGE, `--start は --role か --login-path と一緒に使います。${usage}`);
   // --press（書いた順に押すボタン。最大 PRESS_MAX）。名前の確かめはブラウザを開く前に全部済ませる
-  const pressList = pressArgs(argv);
-  if (pressList.length > PRESS_MAX) fail(EXIT.USAGE, `--press は ${PRESS_MAX} 回までです（いま ${pressList.length} 回）。選択肢を 1 つ選ぶ → 次の段へ進む、の順で書いてください`);
-  for (const p of pressList) if (p === true || !String(p).trim()) fail(EXIT.USAGE, `--press に押すボタンの名前を書いてください。${usage}`);
+  const pressList = pressSpecs(argv);
+  if (pressList.length > PRESS_MAX) fail(EXIT.USAGE, `--press は ${PRESS_MAX} 回までです（いま ${pressList.length} 回）。--press-has も合わせて数えます。選択肢を 1 つ選ぶ → 次の段へ進む、の順で書いてください`);
+  for (const p of pressList) if (p.text === true || !String(p.text).trim()) fail(EXIT.USAGE, `${p.has ? "--press-has に、押すボタンの名前に含まれる文字" : "--press に押すボタンの名前"}を書いてください。${usage}`);
   /** @type {string[]} */
-  const pressNames = pressList.map((p) => String(p));
+  const pressNames = pressList.map((p) => String(p.text));
+  const pressHas = pressList.map((p) => p.has);
   const pressMode = pressNames.length > 0;
   // --press のときはリンクを辿らない（開くのは最初の 1 ページだけ。押したあとの画面は press に記録する）
   const maxPages = pressMode ? 1 : intOpt(opts["max-pages"], CONST.exploreMaxPages, 1, 50, "max-pages");
@@ -715,14 +758,28 @@ export async function explore(argv) {
   }
   if (press && scenario) assertPathAllowed(scenario, sameOriginHref(startUrl.href, press.path, "--login-path").pathname, "--login-path");
   if (!/^[A-Za-z0-9_-]+$/.test(roleName)) fail(EXIT.USAGE, `役の名前「${roleName}」は英数字・_・- だけにしてください（フォルダ名に使います）`);
-  const scenarioButtons = Array.isArray(scenario?.forbid?.buttons) ? scenario.forbid.buttons.filter((b) => typeof b === "string") : [];
+  const scenarioButtons = forbidButtons(scenario);
   for (const name of pressNames) {
     const w = pressForbiddenWord(name, scenarioButtons);
-    if (w) fail(EXIT.USAGE, `--press「${name}」は押せません（押さない語「${w}」が入っています）。確定・送信・保存・登録・キャンセル・削除などのボタンは、探索では押しません`, "台本では forbid.buttons に書いて、枠（marks）と文で説明してください");
+    if (w) fail(EXIT.USAGE, `--press${pressHas[pressNames.indexOf(name)] ? "-has" : ""}「${name}」は押せません（押さない語「${w}」が入っています）。確定・送信・保存・登録・キャンセル・削除などのボタンは、探索では押しません`, "台本では forbid.buttons に書いて、枠（marks）と文で説明してください");
   }
   const origin = startUrl.origin;
 
-  const { browser } = await launchBrowser(studio);
+  // 1.35: 控え帳の鍵（work/created.lock）を、走り始めてから終わりまで持つ（控え帳が無くても。操作して見せる record が一時データを
+  // 作っている間に、同じアプリを同時に動かして見ないため）。控え戻しもこの鍵の中で行う。終わりと失敗のときに外す（プロセスの終わりにも外す）
+  const releaseLock = holdLedgerLock(studio);
+  let browser;
+  try {
+    // 0.4.0 E: 前の回の控え（操作して見せたまま戻せなかったもの）が残っていれば、開く前に戻す（済むまで先に進まない）
+    if (readLedger(studio).length) {
+      const sp = studioPaths(studio).scenario;
+      await restorePendingLedger(studio, scenario ?? (fs.existsSync(sp) ? loadScenario(sp) : null));
+    }
+    ({ browser } = await launchBrowser(studio));
+  } catch (e) {
+    releaseLock();
+    throw e;
+  }
   /** 結果を書くフォルダ（--press のときは、段階 2 の結果を消さないよう別のフォルダ。ログインのあとに決める） */
   let outDir = path.join(studioPaths(studio).work, "explore", roleName);
   /** @type {{ method: string, path: string }[]} */
@@ -1047,8 +1104,23 @@ export async function explore(argv) {
         currentPage = label;
         const before = blocked.length;
         /** @type {any} */
-        const stage = { n, button: name, pressed: false };
+        const stage = { n, button: name, pressed: false, ...(pressHas[i] ? { has: name } : {}) };
         try {
+          if (pressHas[i]) {
+            // 0.4.0: 名前が日やデータで変わるボタン。clickFirst（見えている押せるもの・名前にこの文字を含む最初の 1 つ）で押し、
+            // 押す前に実際の名前を押さない語と照合する（lib の assertClickAllowed。「予約を取り消す」のような名前なら押さずに止まる）
+            const vars = {};
+            await runSteps(page, [{ do: "clickFirst", target: { role: "button" }, enabled: true, nameMatches: escapeRe(name), var: "pressed" }], {
+              scenario: pressSc,
+              studio,
+              vars,
+              timeoutMs: Math.min(timeoutMs, PRESS_TIMEOUT_MS),
+              where: `--press-has[${n}]`,
+              settleAfterClick: PRESS_SETTLE,
+            });
+            stage.button = String(vars.pressed ?? name);
+            stage.pressed = true;
+          } else {
           // 押すのは名前が完全一致する見えているボタン 1 つだけ（lib の runSteps。押す要素の実際の名前も押す前に照合する）
           // 押したあとは lib の waitScreenQuiet で待つ（押してから出た要求が 0・画面が quietMs 変わらない。最低 minMs・上限 maxMs）
           await runSteps(page, [{ do: "click", target: { role: "button", name } }], {
@@ -1060,6 +1132,7 @@ export async function explore(argv) {
             settleAfterClick: PRESS_SETTLE,
           });
           stage.pressed = true;
+          }
         } catch (e) {
           const msg = e instanceof Error ? e.message.split("\n")[0] : String(e);
           stage.reason = e instanceof TorisetsuError && e.forbid ? `押す前に止めました（${msg}）` : /Timeout|timeout|見つかりません|件あり/.test(msg) ? `押せませんでした（ボタンが見つからない・押せない状態。${msg}）` : `押せませんでした（${msg}）`;
@@ -1209,6 +1282,7 @@ export async function explore(argv) {
     return EXIT.OK;
   } finally {
     await browser.close().catch(() => {});
+    releaseLock();
   }
 }
 

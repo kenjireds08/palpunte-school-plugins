@@ -182,6 +182,9 @@ test('長さが video.maxSec を超える → 終了コード 1・narration.json
   const r = await runA('narrate.mjs', ['--studio', studio], { env: env() });
   assert.strictEqual(r.status, 1, r.out);
   assert.match(r.stderr, /上限 5 秒を超えます/);
+  // 0.4.0 C-1: 動画の長さは機能の数で決まるので、説明を削らせず maxSec を上げるか章で分けさせる（旧=「原稿を短くするか」）
+  assert.match(r.stderr, /説明は削らずに、video\.maxSec を \d+ 秒以上に上げてください（冒頭のタイトルの画面と合わせて 1 本 150 秒・全部で 300 秒まで）。それでも収まらなければ、章ごとに動画を分けます/);
+  assert.doesNotMatch(r.stderr, /原稿を短く/);
   assert.ok(!fs.existsSync(path.join(studio, 'work', 'narration.json')));
 });
 

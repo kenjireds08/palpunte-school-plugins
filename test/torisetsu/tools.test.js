@@ -168,7 +168,7 @@ test('押す・押さない（0.3.1）: 既定は画面を移るだけ・書き�
   const s = section('押す・押さない');
   assert.match(s, /既定で押すもの/);
   assert.match(s, /既定で押さないもの/);
-  assert.match(s, /「ここを押すと…できます」と説明する/);
+  assert.match(s, /「〈何をしたいとき〉は、この〈部品〉から〈できること〉」と説明する/);
   assert.match(s, /①の答えで `app\.press` に書く/);
   for (const w of ['"none"', '"main"', '"all"']) assert.ok(s.includes(w), w);
   assert.match(s, /`app\.allowConfirm`/);

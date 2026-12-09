@@ -398,11 +398,11 @@ test('B validate: 声の無い point が 1 つずつ（間に声の手順）な�
 
 // ---------------------------------------------------------------- C: 版と文書
 
-// 0.3.9 で版を上げた（旧=VERSION 0.3.8・「0.3.8 より前なら」）。その前に 0.3.8 で版を上げた（旧=VERSION 0.3.7・「0.3.7 より前なら」。その前=0.3.6・0.3.5）。0.3.9 の版の検査は v039.test.js
-test('C 版: VERSION は 0.3.9・SKILL.md の版の確認も 0.3.9（「0.3.9 より前なら」。0.3.9 で上げた）・180 行以下', () => {
-  assert.strictEqual(fs.readFileSync(path.join(SKILL, 'VERSION'), 'utf8').trim(), '0.3.9');
+// 0.4.0 で版を上げた（旧=VERSION 0.3.9・「0.3.9 より前なら」）。その前に 0.3.9 で版を上げた（旧=VERSION 0.3.8・「0.3.8 より前なら」）。その前に 0.3.8 で版を上げた（旧=VERSION 0.3.7・「0.3.7 より前なら」。その前=0.3.6・0.3.5）。0.4.0 の版の検査は v040-pick-date.test.js
+test('C 版: VERSION は 0.4.0・SKILL.md の版の確認も 0.4.0（「0.4.0 より前なら」。0.4.0 で上げた）・180 行以下', () => {
+  assert.strictEqual(fs.readFileSync(path.join(SKILL, 'VERSION'), 'utf8').trim(), '0.4.0');
   const skill = fs.readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8');
-  assert.match(skill, /スキルの版が 0\.3\.9 より前なら/);
+  assert.match(skill, /スキルの版が 0\.4\.0 より前なら/);
   assert.doesNotMatch(skill, /0\.3\.4 より前なら/);
   assert.ok(skill.split('\n').length <= 180, `${skill.split('\n').length} 行`);
   assert.match(skill, /見えないので外しました/, 'SKILL.md: shoot の「見えないので外しました」も撮り直さず外した枠に書く');

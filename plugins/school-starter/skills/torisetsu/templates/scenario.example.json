@@ -4,7 +4,8 @@
     "name": "まちの図書室",
     "allowConfirm": [],
     "baseUrl": "http://localhost:3000/",
-    "practice": true
+    "practice": true,
+    "operate": false
   },
   "roles": {
     "customer": {
@@ -55,7 +56,7 @@
         { "do": "waitFor", "path": "/items/" },
         { "do": "read", "target": { "css": "body" }, "var": "itemNo", "pattern": "管理番号\\s*[:：]?\\s*([A-Z0-9-]+)" }
       ],
-      "marks": [{ "target": { "role": "button", "name": "借りる" }, "label": "ここを押すと、この本を借りる手続きに進みます。" }]
+      "marks": [{ "target": { "role": "button", "name": "借りる" }, "label": "この本を借りたいときは、このボタンから借りる手続きができます。" }]
     },
     {
       "slug": "03-staff",
@@ -83,7 +84,10 @@
       { "sleep": 0.8, "do": "click", "target": { "role": "button", "name": "利用者としてログイン" } },
       { "say": "本の一覧から、読みたい本を選びます。", "do": "waitFor", "path": "/items" },
       { "sleep": 1.0, "do": "click", "target": { "role": "link", "name": "やさしい料理の本" } },
-      { "say": "内容を確かめて、借りるを押します。", "do": "waitFor", "path": "/items/" }
+      { "say": "内容を確かめて、借りるを押します。", "do": "waitFor", "path": "/items/" },
+      { "say": "下へスクロールすると、ほかの利用者の感想が見られます。", "do": "scrollTo", "target": { "role": "heading", "name": "感想" } },
+      { "say": "貸し出しの予定を押すと、返す日と予約の人数が小窓で開きます。", "do": "clickFirst", "target": { "role": "button" }, "nameMatches": "貸し出し中", "_note": "名前が日で変わるもの（「12月10日まで貸し出し中」など）は clickFirst と nameMatches で最初の 1 件を開く" },
+      { "say": "小窓の閉じるを押すと、本の詳細に戻ります。", "do": "click", "target": { "role": "button", "name": "閉じる" }, "_note": "閉じるボタンの無い小窓なら { \"do\": \"press\", \"key\": \"Escape\" } で閉じる" }
     ]
   },
   "guide": {

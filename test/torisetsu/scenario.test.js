@@ -655,10 +655,12 @@ test('0.2.1 scenarioWarnings: 押したあとに待ちも枠も無いカット�
   assert.strictEqual(r.status, 0, r.out);
   assert.match(r.stdout, /台本 OK/);
   // 0.3.6: gym の動画の steps[3]〜[4]（声の無い clickFirst・click で 3.5 秒）も「声の無い手順が 2 つ続く」の注意に当たる（旧=2 件）
+  // 0.4.0: 足したカット 92・94 の枠の文「ここ」は、何ができるかの無い文として文の注意に当たる（旧=3 件）
   const notes = r.stdout.split('\n').filter((l) => l.startsWith('注意: '));
-  assert.strictEqual(notes.length, 3, r.stdout);
+  assert.strictEqual(notes.length, 5, r.stdout);
   assert.strictEqual(notes.filter((l) => l.startsWith('注意: video.steps[3]: ') && l.includes('声の無い手順が 2 つ続きます')).length, 1, r.stdout);
-  assert.match(r.stdout, /注意 3 件（台本は通っています/);
+  assert.deepStrictEqual(notes.filter((l) => l.includes('何ができるかを足してください')).map((l) => l.split(':')[1].trim()), ['cuts[92-press-marks].marks[0]', 'cuts[94-same-goto-marks].marks[0]'], r.stdout);
+  assert.match(r.stdout, /注意 5 件（台本は通っています/);
   assert.ok(r.stdout.indexOf('台本 OK') < r.stdout.indexOf('注意: '));
   // 0.3.6: gym の台本は「声の無い手順が 2 つ続く」（steps[3]〜[4]）の注意 1 件だけ（旧=注意なし。0.3.5 までは point が続くときだけ見ていた）
   const r2 = run('lib.mjs', ['validate', '--scenario', GYM]);
@@ -725,8 +727,14 @@ test('0.2.3 scenarioWarnings（exploreDups）・exploreDups・validate: 探索�
   assert.strictEqual(r.status, 0, r.out);
   assert.match(r.stdout, /台本 OK/);
   // 0.3.6: gym の動画の声の無い clickFirst・click（steps[3]〜[4]）の注意を除いて 2 行（旧=全部で 2 行）
-  const lines = r.stdout.split('\n').filter((l) => l.startsWith('注意: ') && !l.includes('声の無い手順が'));
+  // 0.4.0: 足したカット 95〜99 の枠の文「ここ」の文の注意 5 行も除いて数える。探索の /wizard の日のボタン「14」は、
+  // gym の clickFirst（nameGte で日を選ぶ）の nameMatches に合うので、機能の照合に出ない（押して見せている）
+  const all = r.stdout.split('\n').filter((l) => l.startsWith('注意: '));
+  assert.deepStrictEqual(all.filter((l) => l.includes('何ができるかを足してください')).map((l) => l.split(':')[1].trim()), ['95-dup-click', '96-dup-first', '97-dup-hastext', '98-dup-mark', '99-dup-role'].map((x) => `cuts[${x}].marks[0]`), r.stdout);
+  assert.strictEqual(all.filter((l) => l.startsWith('注意: 機能の照合')).length, 0, r.stdout);
+  const lines = all.filter((l) => !l.includes('声の無い手順が') && !l.includes('何ができるかを足してください'));
   assert.strictEqual(lines.length, 2, r.stdout);
+  assert.strictEqual(all.length, 8, r.stdout);
   assert.strictEqual(r.stdout.split('\n').filter((l) => l.startsWith('注意: video.steps[3]: ') && l.includes('声の無い手順が 2 つ続きます')).length, 1, r.stdout);
   assert.match(lines[0], /^注意: cuts\[95-dup-click\]\.steps\[1\]: 探索で guest の \//);
 });

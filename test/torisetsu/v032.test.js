@@ -34,11 +34,10 @@ const viewOnlyErrs = (errs) => errs.filter((e) => /見るだけのページ/.tes
 
 // ---------------------------------------------------------------- B: 見るだけのページの先へ動画が進む（validate が NG）
 
-test('B 動画: 見るだけのページへ goto した後に click・goto・fill があると NG（「動画 <id>: 見るだけのページ <path> の後に操作があります…」）・1 本に 1 件', async () => {
+test('B 動画: 見るだけのページへ goto した後に click・clickFirst・fill があると NG（「動画 <id>: 見るだけのページ <path> の後に操作があります…」）・1 本に 1 件。1.35: goto で出るのは OK・出たあとの操作も OK・出る前の click は NG', async () => {
   const { validateScenario } = await lib();
   const cases = [
     ['click', { sleep: 1.0, do: 'click', target: { role: 'link', name: '一覧へ戻る' } }],
-    ['goto', { sleep: 1.0, do: 'goto', path: '/items' }],
     ['clickFirst', { sleep: 1.0, do: 'clickFirst', target: { role: 'link' } }],
     ['fill', { sleep: 1.0, do: 'fill', target: { label: 'メモ' }, value: 'a' }],
   ];
@@ -55,10 +54,30 @@ test('B 動画: 見るだけのページへ goto した後に click・goto・fil
     assert.strictEqual(errs[0].where, 'videos[staff].steps[3]', name);
     assert.strictEqual(
       errs[0].message,
-      '動画 staff: 見るだけのページ /staff/settings/week の後に操作があります。見るだけのページは動画の最後に置くか、その前で動画を分けてください',
+      '動画 staff: 見るだけのページ /staff/settings/week の後に操作があります。見るだけのページの上では押さない・入れない決まりです（リンクも押せません）。別のページへは goto で移ってください（goto で出たあとは操作できます）。このページの上で続けたいときだけ、その前で動画を分けてください',
       name,
     );
   }
+  // 1.35 T9（承認済みの決定）: goto は見るだけのページを出たとみなす。出たあとの click は通り、出る前の click は今どおり NG
+  const out = viewOnlyScenario([
+    { sleep: 0.3, do: 'goto', path: '/items' },
+    { say: '設定の画面を開きます。', do: 'goto', path: '/staff/settings/week' },
+    { say: 'ここで曜日を見られます。', do: 'point', target: { role: 'heading', name: '設定' } },
+    { sleep: 1.0, do: 'goto', path: '/items' },
+    { say: '一覧から開きます。', do: 'click', target: { role: 'link', name: '一覧へ戻る' } },
+    { say: '別の設定の画面も開きます。', do: 'goto', path: '/staff/settings' },
+    { say: 'ここで休みを見られます。', do: 'point', target: { role: 'heading', name: '設定' } },
+    { sleep: 1.0, do: 'goto', path: '/items' },
+    { say: 'もう一度押します。', do: 'click', target: { role: 'link', name: '一覧へ戻る' } },
+  ]);
+  assert.deepStrictEqual(viewOnlyErrs(validateScenario(out)), [], '見るだけのページを 2 つ巡り、goto で出たあとに押すのは通る（直す前は goto が NG）');
+  const before = viewOnlyScenario([
+    { sleep: 0.3, do: 'goto', path: '/staff/settings/week' },
+    { say: '一覧へ戻ります。', do: 'click', target: { role: 'link', name: '一覧へ戻る' } },
+    { sleep: 1.0, do: 'goto', path: '/items' },
+  ]);
+  const eb = viewOnlyErrs(validateScenario(before));
+  assert.deepStrictEqual(eb.map((e) => e.where), ['videos[staff].steps[1]'], '出る前の click は NG');
 });
 
 test('B 動画: 押した先の waitFor(path) が見るだけのページなら、その後の操作も NG・1 本の video でも NG（id は slug）', async () => {
@@ -67,10 +86,10 @@ test('B 動画: 押した先の waitFor(path) が見るだけのページなら�
     { sleep: 0.3, do: 'goto', path: '/items' },
     { say: '設定を開きます。', do: 'click', target: { role: 'link', name: '設定' } },
     { say: '設定の画面です。', do: 'waitFor', path: '/staff/settings' },
-    { sleep: 1.0, do: 'goto', path: '/items' },
+    { sleep: 1.0, do: 'click', target: { role: 'link', name: '一覧へ戻る' } },
   ]);
   const errs = viewOnlyErrs(validateScenario(s));
-  assert.deepStrictEqual(errs.map((e) => [e.where, e.message]), [['videos[staff].steps[3]', '動画 staff: 見るだけのページ /staff/settings の後に操作があります。見るだけのページは動画の最後に置くか、その前で動画を分けてください']]);
+  assert.deepStrictEqual(errs.map((e) => [e.where, e.message]), [['videos[staff].steps[3]', '動画 staff: 見るだけのページ /staff/settings の後に操作があります。見るだけのページの上では押さない・入れない決まりです（リンクも押せません）。別のページへは goto で移ってください（goto で出たあとは操作できます）。このページの上で続けたいときだけ、その前で動画を分けてください']]);
 
   const one = exampleScenario(BASE);
   one.forbid = { ...(one.forbid ?? {}), viewOnly: ['/items/'] };
@@ -111,7 +130,7 @@ test('B lib.mjs validate: 終了コード 1 で、その行（場所・キー・
   );
   const r = run('lib.mjs', ['validate', '--studio', dir]);
   assert.strictEqual(r.status, 1, r.out);
-  assert.match(r.out, /^videos\[staff\]\.steps\[1\] キー do: 動画 staff: 見るだけのページ \/staff\/settings の後に操作があります。見るだけのページは動画の最後に置くか、その前で動画を分けてください$/m);
+  assert.match(r.out, /^videos\[staff\]\.steps\[1\] キー do: 動画 staff: 見るだけのページ \/staff\/settings の後に操作があります。見るだけのページの上では押さない・入れない決まりです（リンクも押せません）。別のページへは goto で移ってください（goto で出たあとは操作できます）。このページの上で続けたいときだけ、その前で動画を分けてください$/m);
 });
 
 // ---------------------------------------------------------------- C: 動画は章の 1 枚目のカットの最初の goto から始める（注意）
@@ -336,19 +355,20 @@ test('D・E SKILL.md: 台本は Read と Edit（初回は Write）だけで直�
   assert.ok(skill.split('\n').length <= 180, `${skill.split('\n').length} 行`);
 });
 
-// 0.3.9 で版を上げた（旧=VERSION 0.3.8・「0.3.8 より前なら」）。その前に 0.3.8 で版を上げた（旧=VERSION 0.3.7・「0.3.7 より前なら」。その前=0.3.6・0.3.5）。0.3.9 の版の検査は v039.test.js
-test('F 版: VERSION は 0.3.9（0.3.9 で上げた）・SKILL.md の版の確認は 0.3.1 のままではない', () => {
-  assert.strictEqual(fs.readFileSync(path.join(SKILL, 'VERSION'), 'utf8').trim(), '0.3.9');
+// 0.4.0 で版を上げた（旧=VERSION 0.3.9・「0.3.9 より前なら」）。その前に 0.3.9 で版を上げた（旧=VERSION 0.3.8・「0.3.8 より前なら」）。その前に 0.3.8 で版を上げた（旧=VERSION 0.3.7・「0.3.7 より前なら」。その前=0.3.6・0.3.5）。0.4.0 の版の検査は v040-pick-date.test.js
+test('F 版: VERSION は 0.4.0（0.4.0 で上げた）・SKILL.md の版の確認は 0.3.1 のままではない', () => {
+  assert.strictEqual(fs.readFileSync(path.join(SKILL, 'VERSION'), 'utf8').trim(), '0.4.0');
   const skill = fs.readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8');
-  assert.match(skill, /スキルの版が 0\.3\.9 より前なら/);
+  assert.match(skill, /スキルの版が 0\.4\.0 より前なら/);
   assert.doesNotMatch(skill, /0\.3\.1 より前なら/);
 });
 
-test('scenario.md の 9 章: 見るだけのページは動画の最後・動画は章の 1 枚目のカットの最初の goto から／10 章: 連絡先が空なら節を出さない', () => {
+test('scenario.md の 9 章: 見るだけのページの上では操作しない・次へは goto で出る（1.35。旧=動画の最後）・動画は章の 1 枚目のカットの最初の goto から／10 章: 連絡先が空なら節を出さない', () => {
   const doc = fs.readFileSync(path.join(SKILL, 'references', 'scenario.md'), 'utf8');
   const ch9 = doc.slice(doc.indexOf('## 9.'), doc.indexOf('## 10.'));
-  assert.match(ch9, /見るだけのページは動画の最後に置く/);
-  assert.match(ch9, /動画 <id>: 見るだけのページ <path> の後に操作があります。見るだけのページは動画の最後に置くか、その前で動画を分けてください/);
+  assert.match(ch9, /見るだけのページの上では操作しない・次へは goto で出る/);
+  assert.doesNotMatch(ch9, /見るだけのページは動画の最後に置く/);
+  assert.match(ch9, /動画 <id>: 見るだけのページ <path> の後に操作があります。見るだけのページの上では押さない・入れない決まりです（リンクも押せません）。別のページへは goto で移ってください（goto で出たあとは操作できます）。このページの上で続けたいときだけ、その前で動画を分けてください/);
   assert.match(ch9, /動画の最初の `goto` は、その章の 1 枚目のカットの最初の `goto` と同じ path にする/);
   assert.doesNotMatch(ch9, /`login` の最初の画面（ふつうはトップ）から始めてログインを見せる/);
   const ch10 = doc.slice(doc.indexOf('## 10.'), doc.indexOf('## 11.'));

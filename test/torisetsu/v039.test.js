@@ -265,10 +265,10 @@ test('C SKILL.md: 安全の考え（CSP を外すのは撮影用のブラウザ�
   assert.match(skill, /一覧は依頼主の返事で足せる補助で、本当の守りは「練習・デモ用だけ・本番の実データのアプリには使わない」の決まり/);
 });
 
-test('版: VERSION は 0.3.9・SKILL.md の版の確認も 0.3.9（「0.3.8 より前なら」は残っていない）・180 行以下・1 行 350 文字以下', () => {
-  assert.strictEqual(fs.readFileSync(path.join(SKILL, 'VERSION'), 'utf8').trim(), '0.3.9');
+test('版: VERSION は 0.4.0・SKILL.md の版の確認も 0.4.0（「0.3.8 より前なら」は残っていない）・180 行以下・1 行 350 文字以下', () => {
+  assert.strictEqual(fs.readFileSync(path.join(SKILL, 'VERSION'), 'utf8').trim(), '0.4.0');
   const skill = fs.readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8');
-  assert.match(skill, /スキルの版が 0\.3\.9 より前なら/);
+  assert.match(skill, /スキルの版が 0\.4\.0 より前なら/);
   assert.doesNotMatch(skill, /0\.3\.8 より前なら/);
   const lines = skill.split('\n');
   assert.ok(lines.length <= 180, `${lines.length} 行`);

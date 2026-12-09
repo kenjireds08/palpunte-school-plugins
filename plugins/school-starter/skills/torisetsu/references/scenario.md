@@ -16,7 +16,7 @@ node <torisetsu>/scripts/lib.mjs validate --studio <作業フォルダの絶対�
 
 | キー | 必須 | 中身 |
 |---|---|---|
-| `app` | 必須 | `name`（店名・アプリ名）・`baseUrl`（`https://…/` か `http://localhost…`）・`practice`（必ず `true`）・`allowConfirm`（任意。押してよい書き換えのボタンの名前。8 章）・`press`（任意。押す・押さないの 3 択 `none`・`main`・`all`。8 章）・`allowNamed`（任意。依頼文が名前をそのまま書いて押してよいと言ったボタン。8 章） |
+| `app` | 必須 | `name`（店名・アプリ名）・`baseUrl`（`https://…/` か `http://localhost…`）・`practice`（必ず `true`）・`allowConfirm`（任意。押してよい書き換えのボタンの名前。8 章）・`press`（任意。押す・押さないの 3 択 `none`・`main`・`all`。8 章）・`allowNamed`（任意。依頼文が名前をそのまま書いて押してよいと言ったボタン。8 章）・`loadingText`（任意・0.4.0。アプリが読み込み中に出す独自の言葉の配列。30 文字以内・5 つまで。8 章）・`ignoreLoading`（任意・0.4.0。`true` で撮る前の読み込み中の確かめを外す。いつも出ている文で撮れないときだけ。8 章） |
 | `viewports` | 任意 | 画面の大きさ。書かなければ既定の 3 つ（下の表） |
 | `roles` | 必須 | 役（お客さん・管理者など）ごとの入り方 |
 | `hide` | 任意 | 撮影・録画のどの画面でも隠す要素 |
@@ -73,21 +73,35 @@ node <torisetsu>/scripts/lib.mjs validate --studio <作業フォルダの絶対�
 
 ## 4. 手順（step）の語彙 — これが全部
 
-手順は `{ "do": "<動詞>", …引数 }` の形。動詞はこの 11 個だけ。
+手順は `{ "do": "<動詞>", …引数 }` の形。動詞はこの 12 個だけ。
 
 | `do` | 引数 | すること |
 |---|---|---|
 | `goto` | `path`（`/` で始まる） | `baseUrl` から見たそのページを開く |
 | `click` | `target` | 対象を 1 つ押す |
-| `clickFirst` | `target`・`enabled`・`nameMatches`・`nameGte`・`retryOnText`・`var` | 条件に合う最初の要素を押す（下の説明） |
+| `clickFirst` | `target`・`enabled`・`nameMatches`・`nameGte`・`afterToday`・`retryOnText`・`var` | 条件に合う最初の要素を押す（下の説明） |
 | `fill` | `target`・`value` | 入力欄に文字を入れる |
 | `waitText` | `text` | その文字が画面に出るまで待つ |
 | `waitFor` | `target` か `path`（どちらか一方） | 対象が出るまで／URL がその `path` で始まるまで待つ |
 | `scrollTo` | `target` | 対象を**画面の上に寄せて**スクロールする（0.3.1。見出しへ移ると、その節が画面の上から写る。上に固定の帯（ヘッダーなど）があれば、その下に出す。ページの一番下でそれ以上進めないときは、進める所まで）。動画（`video.steps`）では、スクロールのあとカーソルが対象へ動く（押さないので枠と波紋は出ない） |
-| `point` | `target` | 対象を**指すだけ**（0.2.4。押さない）。見える位置まで出し（はみ出している・隠れているときは画面の縦の中央へ）、動画ではカーソルが対象へ動いて赤い枠が約 2 秒出る（波紋は出ない。0.3.4: 枠を出してから約 1.4 秒は次の手順へ進まない。0.3.5: そのために伸ばすときは、操作のあとの見せ時間を足さない。1 秒の point は約 2.2 秒になる。0.3.5: 対象が本当に見えているか（高さや幅の決まった枠の中で切れていない・上や下に固定された帯に隠れていない）を確かめ、見えていなければ中のスクロールの枠を動かす・帯の分ずらす。それでも見えなければ枠を出さず `注意: <手順>: <対象>が見えないので、赤い枠を出しませんでした（…）` を出して先へ進む）。押さないボタン（`forbid.buttons`）を指してもよく、見るだけのページ（`forbid.viewOnly`）でも使える。押さないボタンの「ここを押すと…」を動画で見せるときに使う |
+| `point` | `target` | 対象を**指すだけ**（0.2.4。押さない）。見える位置まで出し（はみ出している・隠れているときは画面の縦の中央へ）、動画ではカーソルが対象へ動いて赤い枠が約 2 秒出る（波紋は出ない。0.3.4: 枠を出してから約 1.4 秒は次の手順へ進まない。0.3.5: そのために伸ばすときは、操作のあとの見せ時間を足さない。1 秒の point は約 2.2 秒になる。0.3.5: 対象が本当に見えているか（高さや幅の決まった枠の中で切れていない・上や下に固定された帯に隠れていない）を確かめ、見えていなければ中のスクロールの枠を動かす・帯の分ずらす。それでも見えなければ枠を出さず `注意: <手順>: <対象>が見えないので、赤い枠を出しませんでした（…）` を出して先へ進む）。押さないボタン（`forbid.buttons`）を指してもよく、見るだけのページ（`forbid.viewOnly`）でも使える。押さないボタンの「何ができるか」を動画で見せるときに使う |
 | `read` | `target`・`var`・`pattern`（任意）・`format`（任意） | 対象の文字を変数に入れる |
 | `hrefFrom` | `role`・`path`・`target` | 別の役の画面でリンクの href を取り、この役で開く。**`login` の中でだけ使える** |
 | `sleep` | `sec` | 何もせず待つ。**`video.steps` の中でだけ使える**（下の 7 章） |
+| `press` | `key`（`"Escape"` だけ） | キーを押す（0.4.0）。閉じるボタンの無い小窓を閉じるときだけ使う。Enter などほかのキーは書けない（確定・送信になりうるため）。`app.press`（押す・押さないの答え）と探索の `--press`（ボタンで進む）とは別のもの |
+
+### 説明の文の書き方と、小窓・切り替えの見せ方（0.4.0）
+
+- 枠の文（`label`）・`caption`・声の文（`say`）は「〈何をしたいとき〉は、この〈部品〉から〈できること〉」の形で書く。例「電話で受けた予約は、このボタンから追加できます」「施術のあとは『今日の記録を書く』ボタンから、写真と施術の内容を記録できます」
+- 「ここから入れます」「ここから記録を残します」のように、何ができるかが分からない文は書かない。「行を押すと」は「お客さんの名前を押すと」のように、押すものの名前で書く（「行」は声が「くだり」と読み、意味もあいまい）
+- 設定の画面は、何を選ぶと何が変わるかまで書く。例（休日の設定）「定休日の曜日を選ぶと、その曜日が毎週お休みになります」「カレンダーの日を押すと、お休みの日は臨時の営業日に、営業日は臨時休業に切り替わります」
+- validate は、「ここ・こちら・このボタン」があって結果の言い方（〜できます・〜が出ます・〜が開きます・〜に切り替わります など）が無い文と、「行を押す」の文に「注意:」を出す。設定の画面の書き足りなさは機械では分からないので、上の例のとおりに書く
+- **表示の切り替え**（週間と月間・タブなど）: 探索の aria で選ばれている印（`[pressed]`・`[selected]`）の付いたものと同じ並びのほかの選択肢を、押して切り替わった画面のカットか、動画の `click` で見せる。見せていないと validate の「機能の照合」が注意を出す
+- **押すと出る小窓**（予約を押すと出る「カルテを開く・予約を変える・予約を取り消す」など）: 小窓を開いたカットを作り、小窓の中のボタンを枠で説明する。名前が日やデータで変わるもの（予約の行など）は `clickFirst`（`target` は役割だけ・`nameMatches` で絞る）で最初の 1 件を開く。閉じるのは小窓の中の「閉じる」「やめる」の `click`、無ければ `press` の `"Escape"`。小窓の中の書き換えのボタン（予約を取り消す など）は、押してよいと言われていなければ `forbid.buttons` に書き、`point` か枠で説明する
+- 探索の `--press` は名前の完全一致。名前が日やデータで変わるボタン（予約の行など）は `--press-has` と名前に含まれる文字（例 `--press-has "10:00"`）で、その文字を含む見えている押せるボタンの最初の 1 つを押す。押す前に実際の名前も押さない語と照合し（「予約を取り消す」などは押さない）、`press.stages[]` の `button` に実際の名前、`has` に書いた文字を残す。機能の照合は、台本の `clickFirst` の `nameMatches` がその名前に合えば、小窓を見せたものとして数える
+- **原稿の量**: 1 画面につき役割 1〜2 文＋操作ごとに 1 文（1 文 50 字まで）。文の数の上限は置かない（動画の長さは見せる機能の数で決まる。長さは 9 章の `maxSec`）。切り替え・小窓・スクロールの先も、押して見せる手順ごとに 1 文
+- **入れなかった機能**: 機能の照合が出したもののうち入れないものは、`guide.leftOut` に `{ "name": "探索の名前のとおり", "reason": "入れなかった理由" }` で書く（照合が数えなくなる・報告の「入れなかった機能」に写す）
+- **見るだけのページ**（`forbid.viewOnly`）にリンクで入ったあとの操作も、validate が NG にする（探索のメニューのリンクから行き先を引く。見るだけのページの上ではリンクも押せない）。画面は削らずに、次の画面へは `goto` で移る（1.35。`goto` で出たあとは操作できる）
 
 ### `clickFirst` の条件
 
@@ -97,6 +111,7 @@ node <torisetsu>/scripts/lib.mjs validate --studio <作業フォルダの絶対�
 | `enabled` | `true` なら押せない（disabled）ものを除く |
 | `nameMatches` | 名前（`aria-label` か画面の文字）がこの正規表現に合うものだけ |
 | `nameGte` | 名前の数字がこの値以上のものだけ（例 `"{{today+2:D}}"`） |
+| `afterToday` | `true` なら、名前の日付（「12月21日」「2027年1月5日」「12/21」。年が無ければ今日にいちばん近い年）が今日より後のものだけから選ぶ（今日と、日付の読めない名前は選ばない。1.35）。カレンダーの日を**日付を台本に書かずに**選ぶ。条件に合うものが今日までの日だけ・1 つも無いときは押す前に止まる（月の終わりなら、この手順の前に「次の月」を押す手順を足す） |
 | `retryOnText` | 押したあと、同じ手順の並びのどこかでこの文字が出たら、並びを最初からやり直し、**次の候補**を押す。やり直しは 2 回まで |
 | `var` | 任意。押した要素の名前（例 `16`・`10:00`）を変数に入れる。あとの `marks` で `{ "role": "button", "name": "{{var.pickedDay}}" }` のように使う |
 
@@ -160,6 +175,7 @@ node <torisetsu>/scripts/lib.mjs validate --studio <作業フォルダの絶対�
 
 - `hide` は **CSS か `hrefStartsWith`（`a[href^="…"]` になる）だけ**。`role` や `text` は書けない（ページが出る前に CSS で隠すため）。
 - `forbid.buttons` は「空白と括弧を無視した部分一致」。「保存する」を書けば「保存する（デモ）」も止まる。台本の `click` が当たっていれば検証で NG、実行中に当たれば押す前に止まる（終了コード 3）。リンク（台本の `role` が `link`・実行時は実 DOM で `a[href]` の中。押すと画面を移るだけ）には当てない（0.3.4。「承認」を書いても、メニューのリンク「承認管理」は押せる）。リンクの行き先が `forbid.paths` に当たれば押す前に止まる。ただし、名前に壊す語（ログアウト・サインアウト・退会・解約・削除・logout・log out・sign out・delete・unsubscribe など。探索が辿らないリンクと同じ一覧 `LINK_FORBID_NAME_WORDS`）が入ったリンクは、`forbid.buttons` に書いていなくても、検証でも実行中でも止まる。
+- 名前が同じボタンだけを止めたいときは、文字の代わりに `{ "exact": "予約を入れる" }` と書く（1.35。空白・括弧・全角半角はそろえて比べる）。保存のボタン「予約を入れる」は止め、名前にそれを含む開くボタン「次回の予約を入れる」は止めない。文字で書いたものは今までどおり部分一致
 - **`forbid.buttons` に必ず入れるもの**: `"キャンセル"`（画面に見えていなくても書く）・`"削除"`・`"ログアウト"`・送信のボタンの名前（例 `"登録する"`）。ほかに、押さずに説明するボタンの名前。ログアウト・削除がリンク（`a[href]`）のアプリでは、その行き先の path を `forbid.paths` にも書く（0.3.4。リンクには `forbid.buttons` を当てないため）。**`app.allowConfirm` に書いたボタンは書かない**（書くと検証で NG。部分一致なので、そのボタンの名前の一部になる語も書かない）。
 - `forbid.buttons` に書かなくても、データを書き換える語（確定・予約する・申込・購入・送信・登録・保存・追加・更新・変更・作成・削除・申請・打刻・出勤・退勤・承認・却下・提出・キャンセル・save・add・delete・submit・apply・approve など。英語は語の切れ目で見る）の入ったボタンは、`app.allowConfirm` に無ければ押さない（8 章）。
 - `forbid.paths` は URL のパスの前方一致。`goto` で NG、画面が移ってそこへ来ても止まる。
@@ -186,7 +202,7 @@ node <torisetsu>/scripts/lib.mjs validate --studio <作業フォルダの絶対�
 `marks` の 1 つ: `{ "n": 1, "target": 対象, "label": "その場所でできること（1〜2 文）" }`。
 
 - **メニューは一通り入れる**（0.3.6。既定）: 探索の `summary.json` の `menus`（`[{ name, path, opened }]`。その役のナビゲーションのリンク）を、役ごとに全部カットにする。説明の順に並べたあと、説明に無かったメニューは、その役の章の後ろに「そのほかのメニュー」として 1 画面 1 カット（`goto` でそのメニューの path を開く・枠は 1〜2 個・`caption` 1 文）で足す。**1 役のカットは 15 枚まで**（`CONST.maxCutsPerRole`。超えると `lib.mjs validate` が NG）。入らない分と、`forbid.paths`・`forbid.buttons` に当たるメニューは入れず、報告の「入れなかったメニュー」に名前を書く。ログアウト・退会など壊す語のリンクと、フッターの中だけのリンク（利用規約・プライバシーポリシーなど）は、探索が `menus` に入れない。依頼文に「〇〇だけ」「ざっとでいい」など範囲が書かれていれば、その範囲だけにする
-- `lib.mjs validate` は、探索のフォルダ（`work/explore/<役>/`）の名前が台本の役と同じとき、どのカットの `goto` の画面にも無いメニュー（ほかの役のカットにある画面は入っているとみなす）を「注意: cuts（役 <役>）: 役 <役> の探索のメニュー N 件のうち M 件がガイドにありません（…）」の 1 行で出す（NG ではない。15 枚に入らない分は「入れなかったメニュー」に書くよう添える）。探索で開いていないメニュー（`opened: false`。ページ数の上限で打ち切ったとき）は、`--start` とその path で探索してからカットにする
+- `lib.mjs validate` は、探索のフォルダ（`work/explore/<役>/`）の名前が台本の役と同じとき、どのカットの `goto` の画面にも無いメニュー（ほかの役のカットにある画面は入っているとみなす。1.35: 末尾の `/index.html`・`.html`・`/` の違いは同じ画面とみなす＝静的な配信の `/staff/calendar` と `/staff/calendar.html`）を「注意: cuts（役 <役>）: 役 <役> の探索のメニュー N 件のうち M 件がガイドにありません（…）」の 1 行で出す（NG ではない。15 枚に入らない分は「入れなかったメニュー」に書くよう添える）。探索で開いていないメニュー（`opened: false`。ページ数の上限で打ち切ったとき）は、`--start` とその path で探索してからカットにする
 
 - `marks` の対象は押さないので、`forbid.buttons` のボタン（キャンセル・削除など）にも枠を付けてよい。説明文の「キャンセルもできます」は、この枠と `label` で説明する（押すカットにしない）
 - `marks` の対象は、撮る前に画面に出るまで待つ。**出なければ、その枠だけ外して撮る**（0.3.1。止めない）: shoot が `注意: <slug> の枠 N（<対象>）が見つからないので外しました（…）` を出し、最後に `外した枠: …` の 1 行をまとめる。外した枠は画像に描かず、build はその枠の説明（`label`）もガイドに載せない（番号は台本のまま。残った枠が 1 つなら番号の丸を付けない）。**見えていない枠も外して撮る**（0.3.5）: 撮る前の最後の位置で、枠の対象が本当に見えているか（高さや幅の決まった枠（overflow）の中で切れていない・上や下に固定された帯（ヘッダーなど）に隠れていない）を確かめる。切れていれば中のスクロールの枠を動かし、帯に隠れていれば全部の枠が帯のあいだに入る位置へずらす。それでも見えなければ `注意: <slug> の枠 N（<対象>）が見えないので外しました（…）` を出し、外した枠に数える（見つからない枠と同じ扱い）。押す手順（`click` など）・`waitFor`・`waitText` の対象が出ないときは、今までどおり終了コード 3。`lib.mjs validate` は、カットの画面（最後の `goto` の画面）の探索の `links`・`buttons`・`controls` に無い名前を、枠か最初の押す手順で指していると「注意:」を出す（今いる画面のメニューの項目は、リンクではなく文字になっていることが多い）。押して画面が変わるカットでは、押した先にだけ出るものに枠を付けるか、`waitFor` で待つ。どちらも無いと、`lib.mjs validate` が「注意:」の行を出す（NG ではない）
@@ -203,7 +219,7 @@ node <torisetsu>/scripts/lib.mjs validate --studio <作業フォルダの絶対�
 
 ### 押してよいボタン（`app.allowConfirm`・0.3.0）
 
-既定では、データを書き換えるボタンは 1 つも押さない（7 章の語の入ったボタン。押さずに枠と `label` で「ここを押すと…できます」と説明する）。押すかどうかは、最初の質問の**押す・押さないの 3 択**（依頼文に書いてあれば聞かない）の答えで `app.press` に書く（0.3.1）。
+既定では、データを書き換えるボタンは 1 つも押さない（7 章の語の入ったボタン。押さずに枠と `label` で「〈何をしたいとき〉は、この〈部品〉から〈できること〉」と説明する）。押すかどうかは、最初の質問の**押す・押さないの 3 択**（依頼文に書いてあれば聞かない）の答えで `app.press` に書く（0.3.1）。
 
 | `app.press` | 答え | 押すもの |
 |---|---|---|
@@ -220,10 +236,19 @@ node <torisetsu>/scripts/lib.mjs validate --studio <作業フォルダの絶対�
 - `press` が `main` のとき、**押すカットは台本に 1 つだけ**（2 つ以上は検証で NG）。動画で押すのも 1 本まで（2 本以上は「注意:」）。その 1 本では確定まで押し、完了の画面と確かめの画面（履歴など）まで見せる（0.3.1。旧=動画では `point`）。作るデータは撮影の 1 件と動画の 1 件の最大 2 件。`all` なら押すカット・押す動画の数は問わない（押すたびにデータができる）
 - 確定の前の段（日付・時間など）は、そのカットの中で選び直す（前のカットに頼らない）。探索の `--press` は書き換えのボタンを押さないので、名前は前の段まで `--press` で進めて写す
 - ログインの手順（`roles.<役>.login`）とログインのボタン（名前に「ログイン」「login」「sign in」が入る・`login` の中で押すボタン）は、`allowConfirm` に書かなくても押せる
-- **道具が守ること**: ① `role: button` で書き換えの語が入り `allowConfirm` に無い押す手順は検証で NG（`text`・`label` などで書いた手順は「注意:」。実行のときに画面でボタンなら押す前に止まる。画面でリンク（`a[href]`）・タブ・選ぶだけの部品なら押す）。② shoot・record は、宣言の無いボタンを押したあとに書き込み（GET 以外の要求）が出たら、そこで止まる（終了コード 3）。③ 書き込みのあとに `retryOnText` の言葉が出ても、やり直さずに止まる
+- **道具が守ること**: ① `role: button` で書き換えの語が入り `allowConfirm` に無い押す手順は検証で NG（押しても窓や画面が開くだけのボタンは、`app.opens` に書けばこの NG だけが外れる。1.35・9 章の「保存の手前まで見せる」。`text`・`label` などで書いた手順は「注意:」。実行のときに画面でボタンなら押す前に止まる。画面でリンク（`a[href]`）・タブ・選ぶだけの部品なら押す）。② shoot・record は、宣言の無いボタンを押したあとに書き込み（GET 以外の要求）が出たら、そこで止まる（終了コード 3。`app.opens` のボタンは、書き込みの要求をアプリへ送らずに取り消してから止まる）。③ 書き込みのあとに `retryOnText` の言葉が出ても、やり直さずに止まる
 - **押したあとは道具が待つ**（0.2.2）: 書き込みの返事が返り、画面が移り終わる（出ている要求が 0・画面が 0.5 秒変わらない）まで待ってから次の手順へ進む（上限 10 秒）。だからすぐあとに `goto` を書いてよい。shoot は `確定を押しました: <slug> の「<ボタンの名前>」（アプリが受け付けました。データが 1 件できています）` の行を出す
 - 押したあとの待ち（上から順に選ぶ）: 1. 完了の画面にだけ出る見出しか言葉（押す前の段の ARIA に無いもの）を `waitFor`・`waitText` で待つ。2. それが無ければ、できたデータが並ぶ一覧の画面を `goto` で開き、そこにだけ出るボタンか項目を `waitFor` で待って枠を付ける（例は `patterns.md` の 3 章）。`goto` のすぐあとの `waitFor`・`waitText` は、見つからないまま 15 秒（待ちの上限の 1/3 が短ければそちら）たつと、道具がその画面を 1 回だけ開き直して（GET）待ち直す
 - `--only` でそのカットを撮り直さない（同じ利用者で入るので 2 件目ができる）。撮り直すときは `shoot.mjs` を `--only` なしで打つ
+
+### 読み込み中を撮らない（0.4.0）
+
+- **`goto` のあとも道具が待つ**: 押したあとと同じく、開いた画面がデータを取りに行く通信が終わり、画面が落ち着くまで待ってから次へ進む（上限 10 秒）。だから `goto` だけのカットでも「読み込み中…」のまま写らない。台本に `sleep` を足さない
+- **撮る前の確かめ**（shoot）: 枠を測る前に、見えている読み込み中の印が消えるのを 5 秒まで待つ。印は、表示中で文字が 30 文字以内の要素に入った「読み込み中」「ロード中」「Loading」（`app.loadingText` の言葉も）・`aria-busy="true"`・`role="progressbar"`。隠れたもの・画面の外・長い文の中の言葉は見ない。5 秒たっても残れば撮らずに止める（終了コード 3）
+- アプリが「データを取得しています」のような独自の言葉を出すなら、`app.loadingText` に書く（例 `"loadingText": ["データを取得しています"]`）
+- いつも出ている文（読み込みとは関係のない「Loading dock」など）で止まるときだけ、`app.ignoreLoading: true` にする（この確かめを外す。写真は目で確かめる）
+- record は続けて撮るので待たず・止めない。読み込み中が写った手順は `注意: video.steps[N]: 画面に読み込み中の表示（…）が写っています…` の 1 行を出す
+- 待ちが上限に当たったら、終わっていない通信を 1 行で出す（`注意: <場所>: 画面が 10 秒たっても落ち着かないので…（終わっていない通信: fetch /api/…（10.1 秒））…`。パスだけでクエリは出さない）
 
 ### 送信しない入力のフォーム
 
@@ -253,7 +278,7 @@ node <torisetsu>/scripts/lib.mjs validate --studio <作業フォルダの絶対�
 | `fresh` | 任意 | `true`（既定）なら保存したログイン状態を使わず、ログインも動画の手順の中で撮る |
 | `voice` | 必須 | `character`（キャラ名）と `style`（スタイル名）。声のアプリの一覧の表示どおりに書く。`engine` は任意で `"voicevox"`（既定）か `"aivisspeech"` |
 | `viewport` | 任意 | 既定 `video` |
-| `maxSec` | 任意 | 本編（録画と声）の長さの上限（既定 45 秒）。冒頭のタイトルの画面（2.5 秒）と合わせて **1 本 150 秒まで**（0.3.6。旧=120 秒まで） |
+| `maxSec` | 任意 | 本編（録画と声）の長さの上限（既定 45 秒）。冒頭のタイトルの画面（2.5 秒）と合わせて **1 本 150 秒まで**（0.3.6。旧=120 秒まで）。**説明を削って収めるための数字ではない**（0.4.0）: 動画の長さは見せる機能の数で決まるので、原稿を書いてから足りる秒を書く。narrate・record が「上限を超えます」で止まったら、説明は削らずに `maxSec` を上げる。1 本 150 秒に収まらなければ、章ごとに動画を分ける |
 | `titleCard` | 任意 | `false` で冒頭のタイトルの画面を出さない（0.3.6。書かなければ出す） |
 | `steps` | 必須 | 1 つ以上。**先頭は `goto` を含む** |
 
@@ -269,7 +294,8 @@ node <torisetsu>/scripts/lib.mjs validate --studio <作業フォルダの絶対�
 | `sayReading` | 任意 | 読み上げ用の別表記（声のアプリにはこちらを送る。原稿の照合は `say` で行う）。空でない `say` がある手順にだけ書ける |
 | `do` と引数 | 任意 | 操作 1 つ（4 章の語彙） |
 
-よく読み違える語は narrate が自動で直し、直したことを 1 行出す。それでも直らない語は `sayReading` に書く。
+よく読み違える語は narrate が自動で直し、直したことを 1 行出す（0.4.0: 施術→せじゅつ・予約枠・各行・「行を押す」の行→ぎょう。「行」1 文字は旅行・銀行を壊すので置き換えない）。
+**声を作る前に読みを確かめる**（0.4.0）: `narrate.mjs --check-readings` は声を作らず、声のアプリの読み（カタカナ）を文ごとに出す。読み違いがあれば、台本の `app.readings` に `{ "語": "よみ" }`（ひらがなかカタカナ・30 語まで）を足して打ち直し、直ってから声を作る。`app.readings` は声に渡す文だけを置き換え、画面の文字と `say` は変えない。1 文だけ直すときは `sayReading` に書く。
 
 - `say` も `sleep` も無い手順は NG。両方ある手順も NG。
 - 手順の長さ: `say` の手順は「その文の声の長さ＋0.6 秒（0.1 秒単位で切り上げ）」、`sleep` の手順は `sleep` の秒。操作はその手順の始めに行い、残りの時間はそのまま見せる。
@@ -285,6 +311,7 @@ node <torisetsu>/scripts/lib.mjs validate --studio <作業フォルダの絶対�
   5. 原稿を自分で書くとき（依頼文に原稿が無いとき）は、画面が切り替わる操作 1 つに文を 1 つ当てる。依頼文の原稿は変えない（手順の並べ方だけで合わせる）
   6. **声の無い手順を 2 つ続けない**（0.3.5→0.3.6）。`point` の赤い枠は 1 つずつ 1 秒以上見せ、押す・開く操作もカーソルの動きと待ちで 1〜2 秒かかるので、声の無い手順が 2 つ続くと声の無い間が 3 秒を超える（0.3.4 の予行: 声の無い point が 2 つで 5.9 秒・0.3.5 の予行: 声の無い goto → 声の無い point で 3.9 秒）。続く手順の説明を 1 つの `say` にまとめるか、片方に `say` を付ける。`lib.mjs validate` は、声の無い手順（say の無い goto・click・point・sleep など）が 2 つ以上続くと「注意:」を出す（NG ではない。最初の無言の `goto` と、待つだけの `waitFor`・`waitText` は数えない。0.3.5 は point が続くときだけ見ていた）
   7. record は録り終えたあと「声の無い間: 最長 N 秒（…の声のあと）」の 1 行を出し、3 秒を超えた所があれば「注意:」の行を出す（`timing.json` の `silentGaps`）。注意が出たら、報告にその行を写す（録り直さない）
+  8. **残った間は mux が詰める**（0.4.0）: 「声が無い」（声と声のあいだ・声の前後 0.5 秒は残す）かつ「映像が止まっている」（ffmpeg の freezedetect。カーソルが動く・画面が描かれる所は切らない）の重なりが 1.5 秒を超えたら、1.5 秒を残して映像と声の両方から切る（区間の端は 0.04 秒のコマ境界）。タイトルの画面・最初の声の前・最後の声のあと（クレジット）は切らない。切ったあと、映像と声の長さが 0.04 秒以内で合うか・各文の声の始まりが切った秒だけ前へ移っているかを確かめ、合わなければ詰めずに残して「注意:」を出す。mux は「詰めた間: N か所・合計 X 秒」を出し、`work/<id>.trim.json` に切った区間を書く。詰めた秒が動画の 15% を超えたら「注意:」。record の「声の無い間」は詰める前の数字（待ちの再発を隠さないため）。ガイドの「約 N 秒」とポスターは詰めたあとの mp4 から出る
 - 並べ方の例（お客さんの動画の 5 文）は `patterns.md` の 5 章
 - 録画の最後に、record が「録画の結果」の 1 行を出す（最後の画面に出ている日付・会員名・`clickFirst` の `var` に入った候補の名前）。報告に要る日付はこの行から写す（`timing.json` を開かない）。
 - `do: "sleep"`（`sec`）は「操作の代わりに待つ」書き方で、`sleep` 属性の手順と同じ意味になる。
@@ -312,13 +339,73 @@ node <torisetsu>/scripts/lib.mjs validate --studio <作業フォルダの絶対�
 - **動画ごとに新しいログインで録る**。`steps` の中で（章がログインの前の画面から始まるなら、その画面を見せたあとで）、その役のデモのログインを手順として書く（お客さんの動画はお客さんのデモ、管理画面の動画は管理者のデモのログインのボタン）。録画は保存したログイン状態を使わない
 - **動画はその章の 1 枚目の画面から始める**（0.3.0→0.3.2）。動画の最初の `goto` は、その章の 1 枚目のカットの最初の `goto` と同じ path にする。ログインの要る役でも、章がログインの前の画面（トップなど）から始まるなら、その画面から始めて、ログインの画面へ移る操作とデモのログインのボタンも動画の手順に入れる（録画は新しいブラウザで、ログインしていない状態から始まる）。役の `login` の最初の画面から始めてよいのは、章の 1 枚目がログインの後に着く画面（`login` の最後の `waitFor` の path）のときだけ。食い違うと `lib.mjs validate` が「注意:」を出す（0.3.2: 旧=役の `login` の最初の画面から始まれば、章の 1 枚目と違っても注意しなかった）
 - **書き換えのボタン（`app.allowConfirm`）を押す動画は 1 本まで**（`app.press` が `main` のとき。作るデータは動画全体で 1 件＝撮影の 1 件と合わせて最大 2 件）。管理画面の動画はそこでできたデータを見せる。`lib.mjs validate` は、`app.allowConfirm` のボタンを押す動画が 2 本以上あると「注意:」を出す。record も 2 本目で書き込みが出たら「警告:」の行を出す
-- **管理画面の動画で押すかは `app.press` のとおり**（0.3.4。管理だから一律に見るだけ、ではない）: 一覧を開く・詳細を開く（リンクを押して画面を移るだけ）・設定の画面を開いて見せるは、どの答えでもしてよい。保存・キャンセル・切り替えのボタンは、`none` なら押さない（`forbid` のとおり。押さないボタンは `point` で指して「ここを押すと…できます」と話す）・`main` は中心の流れの最後のボタンだけ押す・`all` は `allowConfirm` に書いたボタンを押す（削除・退会などは押さない）。ほかの人も使う共有のデモでは、ほかの人のデータを変える操作はしない（作るのは自分の見本のデータだけ）。見るだけのページ（`forbid.viewOnly`）では `point` と `scrollTo` だけを使う
-- **見るだけのページは動画の最後に置く**（0.3.2）: 見るだけのページを `goto`（か押した先の `waitFor` の path）で開いたあとに `click`・`clickFirst`・`fill`・`goto` を書くと、`lib.mjs validate` が「動画 <id>: 見るだけのページ <path> の後に操作があります。見るだけのページは動画の最後に置くか、その前で動画を分けてください」で NG にする。続きを見せたいときは、そこで動画を分ける
+- **管理画面の動画で押すかは `app.press` のとおり**（0.3.4。管理だから一律に見るだけ、ではない）: 一覧を開く・詳細を開く（リンクを押して画面を移るだけ）・設定の画面を開いて見せるは、どの答えでもしてよい。保存・キャンセル・切り替えのボタンは、`none` なら押さない（`forbid` のとおり。押さないボタンは `point` で指して「〈何をしたいとき〉は、この〈部品〉から〈できること〉」と話す）・`main` は中心の流れの最後のボタンだけ押す・`all` は `allowConfirm` に書いたボタンを押す（削除・退会などは押さない）。ほかの人も使う共有のデモでは、ほかの人のデータを変える操作はしない（作るのは自分の見本のデータだけ）。見るだけのページ（`forbid.viewOnly`）では `point` と `scrollTo` だけを使う
+- **見るだけのページの上では操作しない・次へは goto で出る**（0.3.2。1.35 で goto を外した）: 見るだけのページを `goto`（か押した先の `waitFor` の path）で開いたあと、`goto` で別のページへ出る前に `click`・`clickFirst`・`fill` を書くと、`lib.mjs validate` が「動画 <id>: 見るだけのページ <path> の後に操作があります。見るだけのページの上では押さない・入れない決まりです（リンクも押せません）。別のページへは goto で移ってください（goto で出たあとは操作できます）。このページの上で続けたいときだけ、その前で動画を分けてください」で NG にする。見るだけのページは 1 本にいくつあってもよく、最後に回さなくてよい（`goto` で次の画面へ移る。メニューのリンクを押して出ることはできない）
 - **押して出てくる中身は `point` か `waitFor` で示す**（0.3.3）: 一覧の行・タブなどを押すと、中身（詳細の欄など）が画面の外に出ることがある。record は、押した後の最初の `point`・`waitFor`（target）・`waitText` の対象が画面の外なら画面に入れる（見出しは上に寄せる）。対象の無い手順（`sleep`・話すだけ）のまま中身について話すと、`lib.mjs validate` が「注意: … 動画 <id> の steps[N] の click の後に、押して出てくる中身を point か waitFor で示してください」を出す。押した後の手順を、出てくる中身の見出しかボタンの `waitFor`（か `point`）にして、その手順で話す
 - 道具は 1 本ずつ作る: narrate・record・mux は `videos` の全部を順に作り、`--only <id>` を付けるとその 1 本だけを作る。作業ファイルは動画ごと（`work/<id>.narration.json`・`work/<id>.credit.json`・`work/tts/<id>/NN.wav`・`work/<id>.wav`・`work/<id>.webm`・`work/<id>.timing.json`）。`video`（1 本）の台本は 0.2.3 までと同じ名前（`work/narration.json`・`work/credit.json`）
 - build は、それぞれの動画を `chapter` の章の**先頭**（章の説明 `lead` のすぐ後・最初の画像の前）に入れる。先に流れを通しで見てから 1 画面ずつの説明を読む順にするため（章の最後に置くと、画像を読み終えるまで動画があることに気づかない）。poster とクレジットは動画ごと（同じ声ならクレジットは 1 つにまとめる）。mp4 がまだ無い動画は入れずに「まだ作っていない動画:」の行を出す
 
 管理画面の動画の並べ方の例は `patterns.md` の 4 章。
+
+### 操作して見せる（`app.operate`・動画の `cleanup`・0.4.0）
+
+最初の質問の ⑥ で「操作して見せる」を選んだときだけ使う（選ばなければ今までどおり、書き換えのボタンは押さずに `point` で説明する）。⑥ の答えは台本に残す（1.35）: 「見せない」（「質問しないで」の既定も）なら `"operate": false`、「見せる」なら下の形と `app.press` を `"main"`（①の答えが押さないでも）。`app.operate` が無いのは「まだ聞いていない」（0.3.x までの台本）で、動画があれば validate が「注意: app.operate: …」を出し、build の仕上げの見直しの ⑤ にも添える。前の台本を土台に作り直すときも、前の答え（押す・役・声など）は引き継いでよいが、⑥ だけは依頼主に聞き、聞かずに `false` を書かない。この注意だけは「直せなければ報告に写して先へ」にせず、先へ進まずに ⑥ を聞いてから台本に書く。動画の中で、見本のデータを作る・設定を切り替えるところまで実際に押して見せ、録画の終わりに**道具が必ず元に戻す**。
+
+- `app.operate`: `{ "shared": false, "pointOnly": [] }`。`shared` は「ほかの人も使うデモか」（true なら設定は変えない・作るのは自分の見本だけ）、`pointOnly` は押すとメールや通知が飛ぶ・お金が動くボタンの名前（押さずに `point`）。押して確定するボタン（`allowConfirm` で押す手順と、戻す手順のリンクでない押す手順）の名前に「メール・通知・送信・支払・決済・購入・注文」などが入っていれば、書かなくても validate が NG にする（record は押す直前に実際の名前でも確かめる）。メニューのリンク（「注文一覧」など）を開くだけの手順には当てない。「リセット・初期化・最初に戻す」などはどの押す手順でも NG
+- 書き換えるのは**動画（record）の中だけ**。写真のカット（shoot）では押してよいボタンも押さない（validate が NG。`nameMatches` で書いた手順も、shoot が押す前に実際の名前で止める）。作る・変えるボタンの名前は `app.allowConfirm` に書く
+- **日付入りの名前のボタン**（カレンダーの日の「〇月〇日（〇） 営業。押すとお休みにします」など）は、`allowConfirm` に名前の決まった一部 `{ "has": "…" }` か正規表現 `{ "matches": "…" }` で書ける（`app.operate` のときだけ。数は 3 つまでに含める）。**日付は台本に直接書かない。選び方で書く**（1.35）: 日が過ぎる・月が変わると、日付を書いたボタンは画面から無くなり、作り直したときに止まるため。押す手順は `clickFirst`（`target` は `{ "role": "button" }`）にし、`nameMatches` に日付の無い部分（例 `"お休み。押すと営業"`）と `"afterToday": true` を書く。道具は**今日より後で条件に合う最初の 1 つ**を選んで押し、選んだボタンの実際の名前を控え帳 `work/created.json` に書く（戻すときと読み直しの確かめはその実際の名前と `toggle.key` で行う）。`afterToday` のときは選び方で 1 つに決まるので、形に当たるものが画面にいくつあってもよい（同じ実際の名前が 2 つ見えれば止まる）。条件に合うものが今日までの日だけ・1 つも無ければ、押す前に止まる（「次の月」へ進む手順を足すか、条件を直す）。`afterToday` の無い `clickFirst` は今までどおり、**画面でその形に当たるものがちょうど 1 つのときだけ押す**（0 件・2 件以上は押す前に止まる）。名前は探索の `buttons` の形（全角の空白も半角 1 つ）で書く。購入・削除・メール・リセットなどの語は形に書けない。validate は、押す対象の名前・`nameMatches`・`allowConfirm` に年月日らしい数字（「2026年12月21日」「12月21日」「12/21」）が直接書いてあれば「注意:」を出す
+- 押してよいボタンを押す手順には、どれも動画の `cleanup` に戻し方を 1 つ書く（無いと validate が NG）。`cleanup` は 1 本に 5 つまで。戻し方は 2 種類:
+
+```json
+"cleanup": [
+  { "name": "見本のメモ", "kind": "created", "at": 2, "marker": "トリセツ見本 {{var.tsRun}}",
+    "mark": { "url": "^/items/([a-z0-9]+)$" },
+    "find": { "path": "/items", "expectText": "メモの一覧", "target": { "role": "link", "name": "{{var.tsMarker}}" } },
+    "steps": [ { "do": "goto", "path": "/items/{{var.tsMark}}" }, { "do": "waitText", "text": "{{var.tsMarker}}" }, { "do": "click", "target": { "role": "button", "name": "削除する" } } ] },
+  { "name": "今日の営業", "kind": "setting", "at": 5,
+    "value": { "path": "/settings", "target": { "css": "#mode" }, "pattern": "今日の営業: (.+)" },
+    "steps": [ { "do": "goto", "path": "/settings" }, { "do": "click", "target": { "role": "button", "name": "営業にする" } } ] }
+]
+```
+
+- `at`: 作る・変えるボタンを押す手順の番号（動画の `steps` の何番目か。0 から）
+- `created`（この回に作ったものを消す）: `marker` は目印の名前。`{{var.tsRun}}`（回ごとの番号）を必ず入れ、`at` より前の `fill` の値にそのまま入れる（例 `"value": "トリセツ見本 {{var.tsRun}}"`）。`find` は目印の名前で数える画面と対象（`{{var.tsMarker}}` が目印の名前）。`find.expectText` は必須（1.35）: 数える画面にログインした状態でだけ出る文字（その画面の見出しなど。差し込みは書けない）。道具は、パスワードの入力欄が見えず、この文字が見えているときだけ「ログインした状態の正しい画面」として数える（同じ URL のままログインの画面を出すアプリで、0 件を「もう無い」と取り違えて控えを消さないため。確かめられなければ触らずに止まる）。`mark` は作ったあとの URL から一意の印を取り出す正規表現（任意。書いたら `steps` の最初は `{{var.tsMark}}` で開く `goto`）。`steps` は、消すボタンを押す前に `waitText` で目印の名前を確かめる
+- `setting`（前からある設定を元の値に戻す）: `value` は値の読み方（開く path・対象・取り出す `pattern`）。押す前にその画面で値を読んで控える。**読めなければ押さずに止まる**（元の値が読めない設定は操作しない。`point` で説明する）。戻したあと読み直して、元の値と同じか確かめる。共有のデモでは書けない
+- 押すと名前が変わるボタン（休日の日の切り替えなど）は、`value` の代わりに `toggle` を書く（`steps` は要らない。月を送るなど開いたあとの手順があれば書く）。`key` は押しても変わらない名前の部分（日付など）を `( )` で 1 つ囲んだ正規表現。道具は押す前に**押したボタンの実際の名前**を元の値として控え帳に書き（`key` が同じボタンが画面にちょうど 1 つのときだけ押す）、戻すときは `path` を開いて `key` が同じボタンを 1 回だけ押し直し、名前が押す前に戻ったかを読み直す。戻らなければ押し直さずに止まる（控えは残る）。次の回の最初の戻しで、そのボタンが見つからない（月が変わったなど）・2 つ以上あるときも、消し込まずに止まる
+
+```json
+"allowConfirm": [ { "has": "営業。押すとお休みにします" } ],
+…
+{ "say": "日にちを押すと、その日をお休みに切り替えられます。", "do": "clickFirst", "target": { "role": "button" }, "nameMatches": "営業。押すとお休み", "afterToday": true },
+…
+"cleanup": [ { "name": "休日の切り替え", "kind": "setting", "at": 1, "toggle": { "path": "/settings/holidays", "key": "^(\\d+月\\d+日（.）)" } } ]
+```
+
+- 名前に年が入るアプリ（「〇〇〇〇年〇月〇日（〇） 営業。…」）では、`key` に年を入れる（`"^(\\d+年\\d+月\\d+日（.）)"`）。今日より後に選べる日がその月に無いとき（月の終わりなど）は、本編の `clickFirst` の前に「次の月」を押す手順を足し、`toggle` の `steps` にも同じ手順を書く（月をまたいで探す仕組みは無い。台本で月を送る）
+- 日は、予約も営業時間の変更も無い日（名前に「予約◯件」「営業時間」が無い日）を選ぶ。`nameMatches` を「営業。押すとお休み」のように続けて書けば「営業　予約2件。押すと…」の日には当たらない（当たりそうなら否定の先読み `"^(?!.*(予約|営業時間)).*営業。押すとお休み"` で外す）。予約のある日を休みにすると確かめの小窓が出るアプリや、休みにするとその日の営業時間の変更が消えるアプリでは、戻らないため
+- **保存の手前まで見せる**（予約の追加など、戻すと履歴が残る・戻せない操作）: 追加の窓を開くボタンを押し、入力欄に見本の値を `fill` で入れ（`fill` は書き込まない）、保存のボタンは押さずに `point` で「最後にこのボタンで保存できます」と指す。保存のボタンは `forbid.buttons` に `{ "exact": "<保存のボタンの名前>" }` で書く（押す手順が当たれば validate が NG。文字で書くと部分一致なので、名前にそれを含む開くボタン「次回の予約を入れる」まで止まる）
+- 開くボタンの名前に書き換えの語（追加・作成など）が入っているとき（例「電話で受けた予約を追加」）は、そのボタンが**押しても窓や画面が開くだけで、データが変わらない**ことを依頼文か作った本人に確かめてから（探索の `--press` は追加の語の入ったボタンを押さないので、探索では確かめられない）、`app.opens` に名前を 1 文字も変えずに書く（1.35。3 つまで。`app.operate` が無くても書ける）。門の語の NG だけが外れる。名前には「開く」系の語（`OPENS_OPEN_WORDS`＝追加・新規・作成・入れる・開く・add・new・create・open）が要り、確定の語（保存・更新・確定・送信・登録・変更など。門の語から開く語を除いたもの）・メール・通知・お金・削除・最初に戻す系の語の入った名前と、`forbid.buttons`・`allowConfirm` と重なる名前は書けない（validate が NG）。押してから、次に押してよいボタン（`allowConfirm`）かログインのボタンを押す直前、または shoot はその回の撮影の終わり（全部のカットのあと）・record はその動画の録画の手順の終わりまで（画面が静かになったあとに遅れて出る書き込みも）、道具はその役のブラウザの書き込みの要求（GET・HEAD・OPTIONS と計測の送り先のほか。ほかのボタンや、後のカットの画面、そのボタンが開いたポップアップ・新しいタブが出すものも）を**アプリへ送らずに取り消し**、出れば次の手順の前か終わりで止まる（終了コード 3。押す途中の時間切れや録り直しの合図など別の理由で止まったときも、取り消した書き込みがあればこちらで止まる。shoot は押す手順のあとの誤り（waitText の時間切れ・読み込み中の表示が残る・枠・撮影）でもこちらを優先し、撮れた分も output/ に出さない。取り消した要求の種類とパスを出す。データは変わらない。文の名前は最後に押した開くだけのボタン）。そのため、開くだけのボタンを押したあとに、POST でデータを読む画面（画面から直接データベースの関数を呼ぶものなど）を開く手順があると止まる。そういう画面のカットは、開くだけのボタンを押すカットより前に並べる。開くだけのボタンを続けて押しても取り消しは 1 つ。録画の戻しは取り消しを外してから行う
+
+```json
+"app": { …, "opens": ["電話で受けた予約を追加"] },
+"forbid": { "buttons": ["削除", "キャンセル", { "exact": "予約を入れる" }] },
+…
+{ "say": "予約表の画面を開きます。", "do": "goto", "path": "/reservations" },
+{ "say": "「次回の予約を入れる」ボタンで、予約を入れる窓が開きます。", "do": "click", "target": { "role": "button", "name": "次回の予約を入れる" } },
+{ "say": "お名前の欄に、お客さんの名前を入れます。", "do": "fill", "target": { "label": "お名前" }, "value": "見本 花子" },
+{ "say": "最後に「予約を入れる」ボタンで保存できます。", "do": "point", "target": { "role": "button", "name": "予約を入れる" } }
+```
+- `steps` に書ける動詞は goto・click・clickFirst・fill・waitText・waitFor・scrollTo・read・press。消す・戻すボタンには、押さないボタン（`forbid.buttons`）と門を当てない（自分が作ったものだけを戻すため。目印の名前を確かめる決まりで守る）
+- 予約の取り消しのように、消しても「取り消した予約」として履歴に残る作りは、元に戻らないので `created` にしない（`point` で説明する）。設定でも、切り替えるとほかの設定（その日の営業時間など）が消える作りは戻らないので外す
+
+道具がすること（台本に書かなくてよい）:
+
+1. 押す前に控え帳 `work/created.json` に「これから作る（変える）」を書く（設定は元の値も）。作ったあと一意の印を書き足す
+2. 録画の終わりに、成功でも失敗でも、ブラウザを閉じる前・動画の後始末の前に、新しい順に戻す（撮る範囲の外。mux が切る）。`created` は目印の名前で数えて、0 件なら作られていない（消し込む）・2 件以上ならどれも消さずに止める・1 件なら一意の印で開いて消し、もう一度数えて 0 件か確かめる
+3. 戻せたら控え帳から消し込む（空になればファイルごと消える）。戻せた組は次の回にもう一度押してよい（`work/confirmed/` には書かない）
+4. 強制終了などで控えが残ったら、次に record・shoot・explore を動かしたとき、ほかの何よりも先に戻す（戻せるまで先へ進まない。終了コード 3 と、手で戻す手順を出す）。`created` を 0 件と数えて消し込むのは、数える画面がログインした状態の正しい画面（パスワードの入力欄が無く、`find.expectText` が見える）と確かめられたときだけ
+5. record・shoot・explore は、`app.operate` の有無や控え帳の有無にかかわらず、走り始めてから終わるまで鍵 `work/created.lock`（排他作成・道具のプロセスの番号 pid と時刻）を持つ（1.35。4 の控え戻しもこの鍵の中。控え帳の書き換えも鍵を持って行う）。ほかの道具が持っていて動いていれば「ほかの撮影が動いています」で止まる（終了コード 3。同じ作業フォルダで record・shoot・explore を同時に動かさない）。持ち主が動いていなければ古い鍵として外して取り直す。終わりと失敗のときに外す（自分の鍵だけ）
+6. 報告: record の `操作して見せました: …`・`戻しました: …` の行と、戻せなかったもの（手で戻す手順）。build の「仕上げの見直し」の ⑤ に戻しの結果が出る
 
 ## 10. `guide`（ガイドの組み立て）
 
@@ -429,7 +516,7 @@ node <torisetsu>/scripts/lib.mjs validate --studio <作業フォルダの絶対�
 - 押してよいボタン（0.3.0）: `CONFIRM_GATE_WORDS`（書き換えのボタンの語。日本語は部分一致、英語は語の切れ目）・`NEVER_ALLOW_WORDS`（`allowConfirm` に書けない語）・`ALLOW_CONFIRM_MAX` = 3・`gateWord(name)`（当たった語。ログインのボタンは ""）・`neverAllowWord(name)`・`loginButtonNames(sc)`・`isLoginPress(sc, name)`・`isAllowedConfirm(sc, name)`（正規化して完全一致。0.3.1 から `allowNamed` も見る）
 - 押す・押さない（0.3.1）: `PRESS_MODES` = `["none","main","all"]`・`pressModeOf(sc)`（`app.press`。無ければ `"main"`）・`allowedButtonNames(sc)`（`allowConfirm` と `allowNamed` を並べたもの）。`all` は `ALLOW_CONFIRM_MAX`・押すカット 1 つ・押す動画 1 本の決まりを外す
 - 探索のメニュー（0.3.6）: `exploreMenus(studio)` → `work/explore/*/summary.json` の `menus` から `[{ dir, menus[{ name, path, opened }], cutOff[] }]`（`menus` の無い summary は飛ばす）。`menuWarnings(obj, exploreMenus の戻り値)` → `[{ where: "cuts（役 <役>）", message }]`（探索のフォルダの名前が役の名前と同じとき、どの役のカットの `goto` にも無いメニューを 1 件にまとめる。壊す語・`forbid.paths`・`forbid.buttons` に当たるメニューは数えない。`CONST.maxCutsPerRole` に入らない分は「入れなかったメニュー」に書くよう添える）。`lib.mjs validate` は `videoWarnings` の後に出す。`titleSecOf(video)` → 冒頭のタイトルの画面の秒（`titleCard: false` なら 0・ほかは `CONST.titleCardSec`。validate の長さの上限と mux が使う）
-- 探索の事実（0.3.1）: `exploreScreens(studio)` → `work/explore/*/summary.json` の `pages[]` から `[{ dir, path, links[], buttons[], controls[{ role, name }], headings[], fields: 件数 }]`（`press.stages` は入れない）。`samePagePath(探索の path, goto の path)`（`:id` は何にでも合う）・`viewOnlyPrefix(path)`（`:id` の前まで）。`scenarioWarnings(obj, { exploreScreens })` は、カットの最後の `goto` の画面に無い名前（`role` が `link`・`button`・controls の role で、名前に差し込みも `hasText` も無い対象）を、枠（押す手順の無いカット）か `goto` のあとの最初の `click` で指すと警告し、入力欄と書き換えのボタンがある画面を押す・入れる手順の無いカットが `forbid.viewOnly` に入れていなければ警告する。`lib.mjs validate` は台本のフォルダを studio にして渡す
+- 探索の事実（0.3.1）: `exploreScreens(studio)` → `work/explore/*/summary.json` の `pages[]` から `[{ dir, path, links[], buttons[], controls[{ role, name }], headings[], fields: 件数 }]`（`press.stages` は入れない）。`samePagePath(探索の path, goto の path)`（`:id` は何にでも合う。1.35: `pagePathKey(path)` で末尾の `/index.html`→`.html`→`/` をそろえて比べる）・`viewOnlyPrefix(path)`（`:id` の前まで）。`scenarioWarnings(obj, { exploreScreens })` は、カットの最後の `goto` の画面に無い名前（`role` が `link`・`button`・controls の role で、名前に差し込みも `hasText` も無い対象）を、枠（押す手順の無いカット）か `goto` のあとの最初の `click` で指すと警告し、入力欄と書き換えのボタンがある画面を押す・入れる手順の無いカットが `forbid.viewOnly` に入れていなければ警告する。`lib.mjs validate` は台本のフォルダを studio にして渡す
 - `scenarioWarnings(obj, { exploreControls })`（0.3.0）: `role` が `button`・`link`・選ぶだけの役割以外で書き換えの語に当たる押す手順と、探索で `controls`（ボタンではない操作）だった名前を `role: button` で指す対象（同じ名前のボタンもあれば出さない）を警告する。`exploreControls(studio)` → `work/explore/*/summary.json` の `pages[]`・`press.stages[]` の `controls` から `[{ name, role, where, alsoButton }]`
 - `videoTimeline(scenario, narration?)` → `[{ index, say, sec }]`。`say` の手順は narration の `sec`（無ければ `null`）、`sleep`（属性か `do: "sleep"` の `sec`）は秒
 - `work/narration.json` の形（narrate が書き、record・mux・videoTimeline が読む）: `{ "voice": { "engine", "character", "style", "styleId" }, "lines": [{ "index": <video.steps の番号>, "say": "…", "sec": <長さ＋0.6 を 0.1 秒切り上げ>, "wav": "work/tts/NN.wav" }] }`。`NN` は say の通し番号（01 から）
@@ -447,16 +534,19 @@ node <torisetsu>/scripts/lib.mjs validate --studio <作業フォルダの絶対�
 - `newPlainContext(browser, viewport, { serviceWorkers })` → 役を持たない素の context（state を読まない・書かない・login しない）。explore は `serviceWorkers: "block"` で呼ぶ
 - `isTextItem(item)`（`guide.chapters[].cuts` の要素が文だけの項目か）・`CONTACT_KEYS` = `["lead","name","email","phone","url","note"]`
 
+- `finishChecklist(sc, studio, { cleanup? })`（0.4.0 D）→ 仕上げの見直しの 5 行（① 読み込み中: 写真は shoot が確かめ済み・動画は `work/<id>.timing.json` の `loadingSigns` ② 声の無い間 `FINISH_SILENT_SEC`（3 秒）超・詰める前の `silentGaps` ③ 文の注意 `sentenceWarnings` ④ 切り替え・小窓・機能の抜け `coverageWarnings`（探索の結果が無ければ「照らしていません」）⑤ 操作して見せたあとの戻し（`cleanup` が無ければ「操作なし」））。build.mjs が最後に出す
+- 操作して見せる（0.4.0 E）: `operateAnswerMissing(sc)`・`operateAnswerWarnings(sc)`（1.35 T9: 動画があるのに ⑥ の答え `app.operate` が無い＝0.3.x の台本。validate の注意と仕上げの見直しの ⑤。`false` は「見せない」の記録。この注意だけは先へ進まず依頼主に ⑥ を聞く）・`viewOnlyAfterMessage(id, path, byLink?)`（見るだけのページの上の操作の NG の文）・`OPERATE_POINT_WORDS`・`RESET_WORDS`・`CLEANUP_VERBS`・`CLEANUP_MAX`（5）・`RUN_TOKEN`・`MARKER_TOKEN`・`MARK_TOKEN`・`BEFORE_TOKEN`・`pressNameOf(step)`・控え帳 `LEDGER_FILE`（`work/created.json`）・`CLEANUP_TIMEOUT_MS`・`ledgerFile`・`readLedger(studio, { quiet? })`・`ledgerAdd`・`ledgerUpdate`・`ledgerRemove`・`newRunId()`（テストは `TORISETSU_RUN_ID`）・`manualRestoreText`・`readSettingValue`・`restoreEntry(page, entry, spec, rctx)` →「restored」「absent」「unchanged」・`restoreLine`・`restorePendingLedger(studio, scenario, { timeoutMs?, loginRetryWaitMs? }?)`（record・shoot・explore の最初。1.35: 役のブラウザは `fresh: false` で開く＝ログインの控えを読み、無ければ login で入る。控えで開いたら、最初の操作の前に戻しで開く画面（`restoreProbePath(spec)`）を開いて、ほかの画面へ移されたら控えを捨てて login で入り直す（shoot と同じ形）。入れなければ戻さずに終了コード 3。`created` の数える画面がほかの画面（ログインの画面など）へ移ったら 0 件と信じずに止める）・`cleanupSummary(sc, studio)`（build が ⑤ に渡す）。戻す手順の runSteps の ctx は `inCleanup: true`（押さないボタン・門・見るだけを当てない）。1.35 で足したもの: `allowPatternOf(entry)`・`allowPatterns(sc)`（allowConfirm の `has`・`matches`。`app.operate` のときだけ）・`patternAllowOf(sc, name)`・`operatePressProblem(sc, name)`（押す直前に実際の名前で）・`ROLE_SCAN_MAX`・`visibleRoleItems(page, role, where)`・`toggleKeyOf(toggle, name)`・`sameKeyItems(page, toggle, key, where, timeoutMs, until)`・`isForbidButton(w)`・`forbidButtons(sc)`・`forbidButtonQuote(w)`・`forbidButtonHit(w, name)`（forbid.buttons の文字＝部分一致と `{ exact }`＝完全一致）・`OPENS_MAX`（3）・`opensBadWord(name)`・`isOpenOnly(sc, name)`（`app.opens`。門だけを外し、押してよいボタンにはしない。押してから書き込みの要求を取り消す）・`checkOpenGuard(page, where)`（取り消した書き込みがあれば終了コード 3。runSteps が手順ごとに呼ぶ。押す途中の例外と record の止まったときの後始末でも、元の誤りより先に呼ぶ。取り消しは page の BrowserContext ごとに 1 つ）・`endOpenGuard(page, where, { check? }?)`（取り消しを外す。押してよいボタン・ログインのボタンの直前、戻す手順・ログインの手順の前、shoot の撮影と record の録画の手順の終わり。止まったあとの後始末は `check: false`）・`OPENS_OPEN_WORDS`・`OPENS_CONFIRM_WORDS`・`opensConfirmWord(name)`・`opensOpenWord(name)`（opens に要る「開く」系の語と、書けない確定の語）・控え帳の鍵 `LEDGER_LOCK_FILE`（`work/created.lock`）・`ledgerLockFile(studio)`・`holdLedgerLock(studio)` → 外す関数（同じプロセスの中では重ねて持てる）・`pidAlive(pid)`。`nameDateOf(name, now?)`・`nameIsAfterToday(name, now?)`（1.35: clickFirst の `afterToday`。名前の日付。年が無ければ今日にいちばん近い年）・`dateLiteralIn(s)`・`dateLiteralWarnings(sc)`（1.35: 押す対象の名前・`nameMatches`・`allowConfirm` の日付の直書きの注意）・`allowedPressOf(step, acList, patterns?)`
+
 ### 探索の出力（`work/explore/<役>/`）
 
 - 役の名前: 段階 1（`--url`）は `guest`、`--role` はその役、`--login-button` は `--as` の名前
-- `summary.json`（オブジェクト）: `{ tool: "explore", role, stage, origin, start, limits: { maxPages, depth, budgetSec }, cutOff[], sec, loginRequests[{ method, path }], blockedWrites, skipped[], pages[], menus[{ name, path, opened }] }`（`menus` は 0.3.6。`--press` のときは無い。explore の `menusOf(ページごとのリンク, 開いた path)` が決める: 辿れるリンクのうち、nav・header・aside の中にあるもの、またはフッターの外で開いたページの半分以上（2 ページ以上）に出るもの。同じ行き先は 1 つ。名前は nav の中のリンクを優先）。`--login-button` のときは `loginPress: { path, button, landed }` も。`--press` のとき（0.2.1）は `press: { from, buttons[], stopped, stages[] }` も（`stages[]` の 1 つ: `{ n, button, pressed, reason?, path, samePath, title, headings[], links[{ name }], buttons[], fields[], aborted[{ method, path }], file, shots }`。押せなかった段は `pressed: false` と `reason`。`stopped` は押すのをやめた理由（最後まで押せたら `""`））。`--press` の結果のフォルダは `work/explore/<役>-press-<slugOf(開いた path)>/`（`pages[]` は開いた 1 ページだけ・ファイルは `pages/press-NN-<slug>.json`・`.desktop.jpg`・`.mobile.jpg`）
+- `summary.json`（オブジェクト）: `{ tool: "explore", role, stage, origin, start, limits: { maxPages, depth, budgetSec }, cutOff[], sec, loginRequests[{ method, path }], blockedWrites, skipped[], pages[], menus[{ name, path, opened }] }`（`menus` は 0.3.6。`--press` のときは無い。explore の `menusOf(ページごとのリンク, 開いた path)` が決める: 辿れるリンクのうち、nav・header・aside の中にあるもの、またはフッターの外で開いたページの半分以上（2 ページ以上）に出るもの。同じ行き先は 1 つ。名前は nav の中のリンクを優先）。`--login-button` のときは `loginPress: { path, button, landed }` も。`--press` のとき（0.2.1）は `press: { from, buttons[], stopped, stages[] }` も（`stages[]` の 1 つ: `{ n, button, has?, pressed, reason?, path, samePath, title, headings[], links[{ name }], buttons[], fields[], aborted[{ method, path }], file, shots }`。押せなかった段は `pressed: false` と `reason`。`stopped` は押すのをやめた理由（最後まで押せたら `""`））。`--press` の結果のフォルダは `work/explore/<役>-press-<slugOf(開いた path)>/`（`pages[]` は開いた 1 ページだけ・ファイルは `pages/press-NN-<slug>.json`・`.desktop.jpg`・`.mobile.jpg`）
 - `pages[]` の 1 つ: `{ n, path, title, depth, headings[], links[{ name, count?, role? }], buttons[{ name, disabled, count? }], controls[{ role, name, disabled, count? }], fields[{ type, label?, placeholder?, name? }], aborted[{ method, path }], skipped[{ name, path?, reason }], file, shots }`。`path` は pathname だけで、長いランダムな区間は `:id`。`buttons` は role の無いボタン（`button`・`role=button`・`input[type=submit]` など）だけ。role の付いた要素（`combobox`・`tab`・`switch`・`checkbox` など。`CONTROL_ROLES`）と、role 属性の無い `select`（`combobox`／`listbox`）・チェック・ラジオは `controls` に role 付きで出す（0.3.0）。リンクは、名前は `LINK_FORBID_NAME_WORDS`（ログアウト・退会・削除の類）だけで止め、href の path は `FORBID_WORDS`・`FORBID_PATH_WORDS` で止める（`linkForbiddenWord`）
 - `links`・`buttons` の数（0.2.3）: 名前の同じものは 1 つにまとめる（ボタンの `disabled` は全部が押せないときだけ `true`）。同じ名前が 2 つ以上見えていれば `count`（1 つなら付けない）。数えるのは shoot の対象と同じもの（幅と高さが 0 より大きい・`visibility` が見える・`aria-hidden="true"` の中でない）で、desktop と mobile の幅で数えた多いほう。`--press` の `stages[]` の `links`・`buttons` も同じ。explore は `nameCounts(lists)`・`groupLinks(links, counts)`・`groupButtons(buttons, counts)` を export する。報告には「同じ名前が 2 つ以上見えているもの N 件」と、その名前を 1 行ずつ出す
 - `pages/NN-<slug>.json`: `{ n, path, title, aria, ariaBytes, truncated, ariaNote?, headings, links, buttons, controls, fields }`（`aria` は `ariaSnapshot()`。`CONST.exploreAriaMaxBytes` で打ち切り、`truncated: true`。0.3.1: 打ち切ったときは `ariaNote`（`ARIA_NOTE`。切れたのは aria だけで、一覧は全部ある）を付け、`summary.json` の `pages[]` に `ariaTruncated: true`、報告に「注意: <path> の aria（…）…」の 1 行）
 - `controls` の選択欄（0.3.1）: `combobox`・`listbox`・`searchbox`・`slider`・`spinbutton`・`textbox` の `name` は `aria-label`・`aria-labelledby`・`<label>`・`title` だけから取る（中の文字から取らない。Playwright の `getByRole` と同じ）。選んでいる値（中の文字・`select` の選んでいる項目）は `value` に出す
 - `pages/NN-<slug>.desktop.jpg`・`.mobile.jpg`（1 画面分・quality 60）。Claude は Read しない
-- 起動: `node <torisetsu>/scripts/explore.mjs (--url <URL> | --role <役> [--start <path>] | --login-path <path> --login-button <名前> --as <名前> [--url <URL>] [--start <path>]) [--press <ボタンの名前>]… [--studio <dir>] [--max-pages 24] [--depth 3] [--budget-sec 120]`（`--press` は最大 3 回・書いた順に押す。`PRESS_MAX` = 3。押さない語は `PRESS_FORBID_WORDS`（`FORBID_WORDS` に確定・登録・申込・購入・注文・支払・決済・予約する・送る・変更・更新・追加・作成・submit・confirm・register・signup・purchase・order・checkout・pay・save・send・update を足したもの）と台本の `forbid.buttons`。押したあとは、出ている途中の要求が 0 で画面が 0.8 秒変わらなくなるまで待つ（最低 1.2 秒・上限 10 秒））（`--login-path` で `--url` が無いとき: 台本があれば台本の `baseUrl`、台本が無ければ段階 1 の `work/explore/guest/summary.json` の `origin`（0.3.1）。どちらも無ければ終了コード 1）
+- 起動: `node <torisetsu>/scripts/explore.mjs (--url <URL> | --role <役> [--start <path>] | --login-path <path> --login-button <名前> --as <名前> [--url <URL>] [--start <path>]) [--press <ボタンの名前> | --press-has <名前に含まれる文字>]… [--studio <dir>] [--max-pages 24] [--depth 3] [--budget-sec 120]`（`--press` と `--press-has`（0.4.0。explore の `pressSpecs(argv)` が書いた順に取り出す）は合わせて最大 3 回・書いた順に押す。`PRESS_MAX` = 3。押さない語は `PRESS_FORBID_WORDS`（`FORBID_WORDS` に確定・登録・申込・購入・注文・支払・決済・予約する・取り消（0.4.0）・送る・変更・更新・追加・作成・submit・confirm・register・signup・purchase・order・checkout・pay・save・send・update を足したもの）と台本の `forbid.buttons`。押したあとは、出ている途中の要求が 0 で画面が 0.8 秒変わらなくなるまで待つ（最低 1.2 秒・上限 10 秒））（`--login-path` で `--url` が無いとき: 台本があれば台本の `baseUrl`、台本が無ければ段階 1 の `work/explore/guest/summary.json` の `origin`（0.3.1）。どちらも無ければ終了コード 1）
 
 ### 差し込み・照合
 
@@ -488,9 +578,13 @@ node <torisetsu>/scripts/lib.mjs validate --studio <作業フォルダの絶対�
   - `beforeAction` は `click` `clickFirst` `fill` の直前に呼ばれる（`box` は `scrollIntoViewIfNeeded()` 後の `boundingBox()`）。record はここでカーソル・枠・波紋を描く
   - `read` の変数は `ctx.vars` に入れて返す（`session.json` に書くかは呼び出し側。shoot は `writeSession`、record は書かない）
   - 0.2.2 で足した `ctx`: `settleAfterClick`（`false` か `{ minMs, quietMs, maxMs }`。既定 `AFTER_CLICK_SETTLE`。record は `RECORD_SETTLE` = `{ minMs: 0, quietMs: 250, maxMs: 10000 }`、explore の `--press` は `{ minMs: 1200, quietMs: 800, maxMs: 10000 }`）・`reloadOnWait`（既定 `true`。record は `false`）・`hooks.afterClick({ step, index, name, settled })`（`click`・`clickFirst` で押して待ったあと。`settled` は `waitScreenQuiet` の戻り値。shoot・record は `isConfirmPress(name, settled)` が真なら `confirmLine` の行を出す）
+  - 0.4.0: `goto` のあとも `waitScreenQuiet` で待つ（追跡を `goto` の前に張り、`since` は `goto` の直前。待ち方は `settleAfterClick`。`false` なら待たない）。`goto`・`click`・`clickFirst` の待ちが上限に当たったら `hooks.onQuietTimeout({ step, index, settled })` を呼ぶ（shoot・record は `quietTimeoutText(settled)` が null でなければ `注意: <場所>[N]: …` の行を出す）
   - `click`・`clickFirst` で押したあとは `waitScreenQuiet` で待つ。`goto` のすぐあとの `waitFor`（`target`）・`waitText` は、見つからないまま `RELOAD_AFTER_MS`（15000）と待ちの上限の 1/3 の短いほうがたったら、その `goto` の URL を 1 回だけ `page.goto` で開き直して（GET）残りの時間を待つ。出なければ「N 秒待っても見つかりません（途中で <path> を 1 回読み込み直しました・画面: …）」（N は待ちの全体）
 - `AFTER_CLICK_SETTLE` = `{ minMs: 300, quietMs: 500, maxMs: 10000 }`（0.2.2。押したあとの待ちの既定。押してから最低 300ms・画面と要求の出入りが 500ms 止まる・上限 10 秒）
 - `waitScreenQuiet(page, { since, minMs, quietMs, maxMs })` → `{ ms, timedOut, writes: [{ method, host, path, status, done, failed }] }`（0.2.2）。`since`（押す直前の時刻）以降に出た要求だけを見る。戻るのは、`since` から `minMs` 以上たち、その要求（WebSocket・EventSource・media を除く）が全部終わり、画面（URL・題名・文字・`readyState` が complete）と要求の出入りが `quietMs` 止まったとき。上限 `maxMs` で止めずに戻る（`timedOut: true`）。`writes` は `isWriteRequest` に当たった要求（`path` は pathname だけ。クエリは持たない）
+  - 0.4.0: 要求ごとに返事の状態（status）が届いた時刻 `respondedAt` を控える。fetch・xhr は、status から `BODY_GRACE_MS`（1000）たてば、本文を受け終わっていなくても終わった扱い（アプリが返事の本文を読まない fetch は、Chromium が `requestfinished` を出さず、上限まで待っていたため）。要求の出入りの時刻も `endedAt ?? (respondedAt + BODY_GRACE_MS) ?? startedAt`。status のあと本文を 1000ms 以内に受けて描くふつうの要求は、その間に本文が終わるので変わらない。**保証の外: status のあと本文を読まずに 1000ms より遅れて描く画面と、本文を受け終わるまで 1000ms より長くかかる返事（少しずつ届く返事・とても重い一覧）は、描く前に戻ることがある**（0.3.9 までは本文の終わりまで待てていた場面。そういうアプリは、描かれたあとにだけ出る文字を `waitText`・`waitFor` で待つ）。`writes` の `done` は `endedAt` があるか status が届いていれば真（本文を読まない書き込みで「待ちきれませんでした」と誤って出さない）。戻り値に `pending: [{ type, path, sec }]` を足した（上限に当たったときだけ。終わっていない要求の種類・pathname・経過秒。WebSocket・EventSource・media は除く）
+- `quietTimeoutText(settled)`（0.4.0）→ 上限に当たり終わっていない要求があるときの注意の文（3 件まで・「ほか N 件」）。当たっていない・要求が無いときは null
+- 読み込み中の印（0.4.0）: `LOADING_WORDS` = `["読み込み中","ロード中","Loading"]`（英語は大文字・小文字を区別しない）・`LOADING_TEXT_MAX` = 30・`LOADING_WAIT_MS` = 5000・`loadingSigns(page, scenario)` → 見えている印の短い説明（3 件まで。直接持つ文字が 30 文字以内で言葉か `app.loadingText` を含む要素・`aria-busy="true"`・`role="progressbar"`。`app.ignoreLoading` が true なら []）・`waitLoadingGone(page, scenario, { maxMs })` → `{ left, ms }`（消えるまで待つ。shoot が枠を測る前に呼び、残れば終了コード 3）・`LOADING_HINT`（何をすればよいかの文）
 - `isWriteRequest({ method, resourceType, url })` → 書き込みか（GET・HEAD・OPTIONS でない・ping/beacon/WebSocket/EventSource でない・計測の送り先（`/_vercel/`・`/cdn-cgi/`・sentry.io・google-analytics.com など）でない。送り先のオリジンは問わない）
 - `confirmLine(where, name, settled, maxMs?)` → `確定を押しました: <where> の「<name>」（アプリが受け付けました。データが 1 件できています）`。返事が 400 以上・応答なしなら「アプリの返事がエラー（…）でした。データはできていないかもしれません」、返事が来ないまま上限なら「アプリの返事を N 秒待ちきれませんでした…」
 - `isLoginButtonName(name)` → 名前に「ログイン」「login」「sign in」が入っているか（0.2.2 で explore から移した。explore からも同じものを export）
