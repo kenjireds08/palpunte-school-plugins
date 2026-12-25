@@ -18,6 +18,7 @@ paths:
 - 設定ファイルの `vars` は**誰でも読める設定**として扱われ、git にも入る。API キー・合言葉・パスワードは書かない
 - 秘密の値は、手元は `.dev.vars`（git に入れない・Claude は中身を開かない）、本番は **Cloudflare の Secrets** に置く
 - 見本は `.dev.vars.example`（ダミーの値だけ）にして git に入れる
+- 手元の `.dev.vars` に鍵を入れてもらうときは、**打っても画面に出ない形のコマンド**を出す（アプリの中のターミナルに出た文字は Claude が読むことがある。コマンドの形は `~/.claude/rules/env-security.md`「鍵やパスワードを入れてもらうとき」）
 - `wrangler secret put` などの秘密を書き込む命令は**人が打つ**（`/school-starter:setup` の deny で Claude からは止めてある）
 
 ## 2. D1 の SQL は `bind()` で値を渡す

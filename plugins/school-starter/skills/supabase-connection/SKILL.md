@@ -89,22 +89,31 @@ DATABASE_URL=postgresql://postgres.[project-ref]:[password]@aws-0-ap-northeast-1
 
 新しい環境変数（`DATABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` 等）を追加したら、**`.env.local` だけ更新して終わらない**。以下 3 箇所を必ず同期する:
 
-1. **`.env.local`**: 実値を追記（別ターミナルでちーけんさんが手動）
+1. **`.env.local`**: 実値を追記（受講生が自分で、下の画面に出ない形のコマンドで入れる）
 2. **`.env.example`**: ダミー値で追記し git にコミット（引き継ぎ用変数一覧）
 3. **Vercel ダッシュボード**: 本番デプロイ前に登録（Sensitive ON）
 
 **Claude が SQL や migration 案内とセットで変数を追加するときの定型文**:
 ```
-今追加する環境変数: <NAME>=<例値>
+今追加する環境変数: <NAME>（例: <例値>）
 
-別ターミナルで以下を実行してください:
+ターミナルで以下を1行ずつ実行してください。1行目は、止まったら値を貼って Enter を押します（画面には何も出ません）:
 ----ここから----
-echo '<NAME>=<実値>' >> .env.local
+printf '値を貼って Enter: '; IFS= read -rs v; printf "\n<NAME>='%s'\n" "$v" >> .env.local; unset v; echo
 echo '<NAME>=<ダミー値>' >> .env.example
 ----ここまで----
 
 本番デプロイ時は Vercel Dashboard → Settings → Environment Variables にも同じキーで登録してください（Sensitive ON）。
 ```
+
+Windows（PowerShell）の人には、2行とも次に替えて出す（`>>` は PowerShell 5.1 で文字の形式が混ざるので使わない）:
+
+```powershell
+$s = Read-Host '値を貼って Enter' -AsSecureString; Add-Content .env.local ("`n<NAME>='" + [Net.NetworkCredential]::new('', $s).Password + "'"); Remove-Variable s
+Add-Content .env.example "`n<NAME>=<ダミー値（英数字）>"
+```
+
+**実際の値をコマンドの文字に書かせない**（v1.37.0〜）。Claude アプリの中のターミナルに出た文字は Claude が読むことがあり、コマンドの履歴にも残る。画面に出てしまった鍵は、無効にして作り直してもらう。
 
 理由: `.env.example` 漏れは引き継ぎ・別 PC 環境構築・pre-delivery-check 項目 8（引き渡しパッケージ）のすべてで再発する構造的問題。**新しい変数を追加する瞬間に同期を案内する**のが唯一の予防策。
 

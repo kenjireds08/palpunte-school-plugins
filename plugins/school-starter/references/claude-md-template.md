@@ -138,13 +138,14 @@ IMPORTANT: 受講生（GAS / Excel 経験者・非エンジニア前提）にハ
 - `git push --force` は禁止（main / master はツールレベルで deny 済み、その他ブランチも非推奨）
 - 代わりに `git push --force-with-lease` を使う（同僚のコミットが上書きされる事故を予防）
 - コミット前に `git status` で意図したファイルだけステージされているか確認
-- **push は Claude が自分から提案・実行せず、チャット欄で `! git push` と打ってもらうよう案内する**（Claude アプリでもターミナルでも同じ手。公開を自分で意識する習慣づけ＋環境により認証エラーになるため。VS Code を使う人はソース管理の「↑」ボタンでもよい。ユーザーが明示的に頼んだ場合のみ1回だけ試行可。詳細: `~/.claude/rules/development.md` の git push のセクション）
+- **push は Claude が自分から提案・実行せず、チャット欄で先に `!` だけを手で打ち、bash の印が出てから `git push` を貼ってもらうよう案内する**（`!` とまとめて貼ると、アプリではただの文として届く。Claude アプリでもターミナルでも同じ手。公開を自分で意識する習慣づけ＋環境により認証エラーになるため。VS Code を使う人はソース管理の「↑」ボタンでもよい。ユーザーが明示的に頼んだ場合のみ1回だけ試行可。詳細: `~/.claude/rules/development.md` の git push のセクション）
 
 ## セキュリティ
 
 IMPORTANT: `.env` の値をチャットに表示しない（存在確認のみ OK）。
 
 - 詳細: `~/.claude/rules/env-security.md`
+- **鍵やパスワードを入れてもらうコマンドは、必ず画面に出ない形で出す**（アプリの中のターミナルに出た文字は Claude が読むことがある。チャット欄・`!` の後ろには貼らない。形は env-security.md）
 - `.env`・`.dev.vars` ファイルはコミットしない / API キーは公開先の秘密の置き場（3期生の道: Cloudflare の Secrets／2期生の道: Vercel の Sensitive な環境変数）で管理 / 認証情報をログに出力しない
 - 3期生の道（Cloudflare）のルール: `~/.claude/rules/cloudflare-workers.md`（wrangler の設定やルート直下の migrations/ を編集するときに paths で自動ロード）
 - 2期生の道の Supabase RLS チェックリスト: `~/.claude/rules/supabase-security.md`（supabase/ の下を編集するときに paths で自動ロード）

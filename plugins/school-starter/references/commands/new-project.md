@@ -438,6 +438,7 @@ Set-Content .env.example -Encoding utf8 -Value "NEXT_PUBLIC_SUPABASE_URL=your_su
 ```
 
 **共通の注意**:
+- 上のコマンドは空の欄を作るだけ。**実際の値は、画面に出ない形のコマンドで1つずつ入れてもらう**（形は `~/.claude/rules/env-security.md`「鍵やパスワードを入れてもらうとき」。値をコマンドの文字に書かせない・チャット欄に貼らせない）
 - `.env.local` = 実際の値（git に上がらない）/ `.env.example` = ダミー値（git にコミット・引き継ぎ用の変数一覧）
 - 確認: Mac/Linux は `ls -la .env*` / Windows は `Get-ChildItem -Force -Filter ".env*" | Select-Object Name`。2 ファイル出れば成功（中身は表示しない）
 - **Windows で誤って bash heredoc を貼り `>>` が出て止まったら**: `Ctrl+C` で抜けてから、上の PowerShell コマンドを実行し直す（`` `n `` は PowerShell の改行記号）
@@ -455,7 +456,7 @@ Set-Content .env.example -Encoding utf8 -Value "NEXT_PUBLIC_SUPABASE_URL=your_su
 **Claude が変数を追加するとき必ず案内すること**:
 ```
 新しい環境変数 `XXX_YYY` を追加します。以下 3 箇所を順に更新してください:
-1. ローカル: 別ターミナルで .env.local に追記（実値）
+1. ローカル: ターミナルで .env.local（3期生の道は .dev.vars）に追記（実値。Claude が出す、画面に出ない形のコマンドで入れる）
 2. リポジトリ: .env.example に追記（ダミー値・git にコミット）
 3. 本番: 3期生の道は Cloudflare の Secrets に登録（`wrangler secret put` は受講生が打つ）／2期生の道は Vercel ダッシュボード → Settings → Environment Variables で登録（Sensitive 化を忘れずに）
 ```

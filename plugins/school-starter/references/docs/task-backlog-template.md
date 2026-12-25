@@ -304,7 +304,7 @@ DB を使わない案件（例: 3期生の1本目のヘアカタログ）は、T
 1. Cloudflare の画面で、Worker と GitHub のリポジトリをつなぐ（**トークンや鍵が映る画面の手前で「録画・スクショに撮らない／チャットに貼らない」**）。つないだら、本番の枝（設定 → ビルド → プロダクション ブランチ）を `release` にする（つなぐ画面にはこの欄が無く、最初の公開が main から出ることがある）
 2. 本番の秘密の値を Cloudflare の Secrets に置く（`wrangler secret put` は**人が打つ**。設定ファイルの `vars` には書かない）
 3. 本番の D1 に表を作る（`--env prod` の `d1 migrations apply` は**人が打つ**）。DB を使う案件だけ
-4. 本番の公開: main に送って **main の CI が緑（✅）になってから**、人が入力欄で `! git push origin main:release` と打つ。release の枝が動くと Cloudflare の自動公開が本番に出す（Claude は打たない）
+4. 本番の公開: main に送って **main の CI が緑（✅）になってから**、人が入力欄で先に `!` だけを手で打ち、bash の印が出てから `git push origin main:release` を貼って送る。release の枝が動くと Cloudflare の自動公開が本番に出す（Claude は打たない）
    - 自動公開を使わない案件だけの代わりの道: 人が自分のターミナルで `npx wrangler deploy --env prod` を打つ（Claude からは止めてある）
 
 **完了条件 (DoD)**:

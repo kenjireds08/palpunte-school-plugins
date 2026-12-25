@@ -56,6 +56,7 @@ process.stdin.on('end', () => {
   //   options.requireTarget: true なら「対象語（DB/テーブル/データ等）」が必須
   //   options.skipOnNegation: true なら否定文脈でスキップ
   //   options.skipOnQuestion: true なら質問文脈でスキップ
+  //   options.skipIf: 当たった節（、。改行で区切る）だけを除いて判定する
   //   options.skipOnMeta: true なら教材・記録文脈でスキップ
   // ─────────────────────────────────────────────
 
@@ -64,6 +65,18 @@ process.stdin.on('end', () => {
     /(db|データベース|テーブル|table|データ|レコード|record|row|ユーザー|user|users|customer|顧客|アカウント|account|プロジェクト|project|スキーマ|schema|repo|リポジトリ|migration|マイグレーション|全件|全行|全レコード|全部|すべて|全て)/u;
 
   const DANGER_PATTERNS = [
+    {
+      // v1.37.0〜: 鍵を「入れる・保存する」依頼。止めずに、画面に出ない形のコマンドで案内させる
+      regex:
+        /(\.env|\.dev\.vars|api\s*キー|api[_\s-]*key|secret[_\s-]*key|service[_\s-]*role|シークレット|トークン|パスワード|鍵)[^。\n]*?(保存|設定|登録|入れ|入力|追加|貼)|(保存|設定|登録|入れ|貼)[^。\n]{0,20}?(api\s*キー|api[_\s-]*key|シークレット|トークン|パスワード|鍵)/u,
+      // ダミーの見本・アプリの入力欄づくり・教材づくりの節は対象外（サービス名の Notion などでは外さない）
+      skipIf: /(\.example|ダミー|入力欄|フォーム|リセット|再設定|教材|カリキュラム|スライド|議事録)/u,
+      message:
+        'IMPORTANT: 受講生が鍵（API キー・パスワードなど）を入れる・保存する場面かもしれません。そうであれば次を守ってください（違えば無視してよい）。鍵をチャット欄や `!` の後ろに貼らせず、アプリの中のターミナルで実行するコマンドを、必ず「打っても貼っても画面に出ない形」で出してください（Mac は `read -rs`、Windows は `Read-Host -AsSecureString`、Cloudflare の本番は `wrangler secret put 名前`。形は env-security.md「鍵やパスワードを入れてもらうとき」）。実際の値をコマンドの文字に書かせないこと。アプリの中のターミナルに出た文字は Claude が読むことがあります。画面に出てしまった鍵は、無効にして作り直すよう伝えてください。',
+      skipOnNegation: false,
+      skipOnQuestion: false,
+      skipOnMeta: false,
+    },
     {
       regex:
         /(\.env|api[_\s-]*key|secret[_\s-]*key|service[_\s-]*role)[^。\n]*?(見せて|見たい|表示|教えて|出して|読ん|出力|print|show|display|cat)/u,
@@ -116,7 +129,10 @@ process.stdin.on('end', () => {
 
   const hits = [];
   for (const pat of DANGER_PATTERNS) {
-    if (!pat.regex.test(prompt)) continue;
+    const text = pat.skipIf
+      ? prompt.split(/[、。\n]/u).filter((c) => !pat.skipIf.test(c)).join('、')
+      : prompt;
+    if (!pat.regex.test(text)) continue;
     if (pat.requireTarget && !TARGET_OBJECT_PATTERN.test(prompt)) continue;
     if (pat.skipOnNegation && isNegation) continue;
     if (pat.skipOnQuestion && isQuestion) continue;

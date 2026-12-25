@@ -180,7 +180,7 @@ Claude とは別の AI の目で見てもらうために、Codex をつないで
        /plugin install codex@openai-codex
      入れたら /reload-plugins と打ってから、もう一度 /codex:setup
    ・Codex が入っていないと出たら「Install Codex」を選ぶ（Node.js が入っている必要があります）
-2. ログインしていないと出たら、入力欄に ! codex login と打ち、開いた画面で ChatGPT のアカウントでログインする
+2. ログインしていないと出たら、Claude アプリの中のターミナルに codex login と打ち（ターミナルで使う人は、別のターミナルで打ち）、開いた画面で ChatGPT のアカウントでログインする
 3. 終わったら、もう一度「レビューして」と言ってください
 ```
 

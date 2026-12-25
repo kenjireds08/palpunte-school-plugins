@@ -42,7 +42,7 @@ const TIPS = [
   // 日曜
   '今週も開発開始！ Context は 30〜40% を超えたら /clear-prep → /clear で整理する習慣を意識しましょう。',
   // 月曜
-  'YOU MUST: .env / API キー / service_role キーの値はチャットに出さない。存在確認のみ OK（env-security.md）。',
+  'YOU MUST: .env / API キー / service_role キーの値はチャットに出さない。存在確認のみ OK。鍵を入れてもらうコマンドは、必ず打っても画面に出ない形で出す（アプリの中のターミナルに出た文字は Claude が読めるため。env-security.md）。',
   // 火曜
   '大きな依頼（◯◯アプリ作って・3 ファイル以上の変更）を受けたら、いきなり実装せず /feature-dev か Plan Mode を提案する。',
   // 水曜
@@ -64,7 +64,7 @@ const TIPS = [
 // skills・scripts・commands だけを直した版は /plugin update だけで届くので、setup をもう一度とは言わない。
 // references/（setup が ~/.claude/ に配る物）を直した版を出すときは、SETUP_VERSION をその版に上げる。
 //   例: プラグイン 1.34.0・保存 1.33.0 → 知らせる／プラグイン 1.35.0（SETUP_VERSION 1.34.0）・保存 1.34.0 → 知らせない
-const SETUP_VERSION = '1.34.0';
+const SETUP_VERSION = '1.37.0';
 
 // "1.32.0" と "1.33.0" を比べる（a が古ければ負・同じなら 0・新しければ正）。読めない版は null
 function compareVersions(a, b) {

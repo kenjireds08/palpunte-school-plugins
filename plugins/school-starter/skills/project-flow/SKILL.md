@@ -374,7 +374,7 @@ Phase B4 と Phase B6 で使う。**Claude の中から Codex に頼む**（v1.3
    - 裏に回ったとき（`started in the background as <番号>` のような返り）は、ユーザーに入力欄で `/codex:status <番号> --wait` と打ってもらい、終わったら `/codex:result <番号>` と打ってもらう（Claude からは打てない）
 4. 呼んだ後に、2. と同じ1行で比べ直す。名前が増えた・減った・指紋が変わった、があれば**自動で戻さずに止め**、変わったファイルを見せて「元に戻すか」を聞く
 5. 指摘を直して点検をもう一度、を**最大3往復**（Codex を呼んだ回数で数える）。3回目で残った指摘は、直さずに「残った指摘・なぜ残ったか・どうするか」をユーザーに見せて区切る。**パスワード・鍵・お金に関わる内容だけ**、4回目を1回だけ頼んでよい（それでも残ったときの決め方は `review` スキルの Step 4 の 6.）
-6. 返りが空・エラーなら「Codex が使えない」とみなし、`feature-dev:code-reviewer` で代わりに点検して、そう伝える。Codex のつなぎ方（`/codex:setup` → `! codex login`。ChatGPT の無料アカウントで可）の案内は会話の中で1回だけ（案内の文は `review` スキルの Step 5）
+6. 返りが空・エラーなら「Codex が使えない」とみなし、`feature-dev:code-reviewer` で代わりに点検して、そう伝える。Codex のつなぎ方（`/codex:setup` → アプリの中のターミナルで `codex login`。ChatGPT の無料アカウントで可）の案内は会話の中で1回だけ（案内の文は `review` スキルの Step 5）
 7. 報告には「Codex 2回目で指摘なし」のように、何回目でどうなったかを書く
 
 ### 2期生の道の例: ターミナルで Codex CLI を使う人だけ
@@ -494,7 +494,7 @@ completed_tasks: 0
 - [ ] T-11: D1（データベース）の作成 → [詳細](NNN_task_backlog.md#t-11)（DB を使うアプリだけ）
 
 ### Phase B7: 受入 + 公開 (0/N)
-- [ ] T-61: Cloudflare で本番公開（main の CI 緑 → `! git push origin main:release`） → [詳細](NNN_task_backlog.md#t-61)
+- [ ] T-61: Cloudflare で本番公開（main の CI 緑 → 入力欄で `!` だけを打ってから `git push origin main:release`） → [詳細](NNN_task_backlog.md#t-61)
 ```
 
 ### タスクバックログの構造（要点）
@@ -605,7 +605,7 @@ T-10・T-11・T-61 は公開先で中身が変わるので、展開の前に決�
 | B5 | 管理側機能（管理ダッシュボード・予約管理・顧客管理・休業日設定）|
 | B6 | メール・Cron（メール認証・予約完了通知・リマインダー・キャンセル通知）|
 | B7（2期生の道） | 受入・デプロイ（DoD チェックリスト・Vercel デプロイ・本番環境変数）|
-| B7（3期生の道） | 受入・公開（DoD チェックリスト・本番の秘密の値を Cloudflare の Secrets に置く・main の CI 緑 → `! git push origin main:release` で本番公開）|
+| B7（3期生の道） | 受入・公開（DoD チェックリスト・本番の秘密の値を Cloudflare の Secrets に置く・main の CI 緑 → 入力欄で `!` だけを打ってから `git push origin main:release` で本番公開）|
 
 ### Step 3: タスク粒度ルール（lesson-03 で確立・厳守）
 

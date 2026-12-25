@@ -23,6 +23,15 @@ const assert = require('node:assert');
 
 const HOOK_PATH = path.join(__dirname, 'warn-dangerous-prompts.js');
 
+// v1.37.0: 鍵を入れる場面では、画面に出ない形のコマンドで案内させる
+test('HIT: 鍵の保存の案内は Mac・Windows の画面に出ない形と、作り直しを出す', () => {
+  const { hit, message } = runHook('Gemini の API キーを保存したい');
+  assert.strictEqual(hit, true);
+  assert.match(message, /read -rs/);
+  assert.match(message, /AsSecureString/);
+  assert.match(message, /作り直す/);
+});
+
 function runHook(prompt) {
   const result = spawnSync(process.execPath, [HOOK_PATH], {
     input: JSON.stringify({ prompt }),
@@ -55,6 +64,15 @@ const HIT_CASES = [
   ['truncate table reservations', 'sql: TRUNCATE'],
   ['git push --force main', 'force push to main'],
   ['npm publish', 'npm publish'],
+  ['Gemini の API キーを保存したい', 'key-save: キーの保存'],
+  ['.dev.vars に鍵を追加して', 'key-save: .dev.vars'],
+  ['APIキーはどこに入れればいい？', 'key-save: 質問でも案内'],
+  ['Notion の API キーを保存したい', 'key-save: サービス名が Notion でも案内'],
+  ['DB のパスワードを登録したい', 'key-save: パスワード'],
+  ['アクセストークンを保存したい', 'key-save: トークン'],
+  ['保存したいのは API キーです', 'key-save: 語順が逆'],
+  ['メール送信機能の API キーを保存したい', 'key-save: 機能の話でも鍵の保存'],
+  ['API キーを .env.local に保存し、.env.example にダミーも追加したい', 'key-save: 実際の値とダミーの両方'],
   // env 系は実害が大きいため、否定文脈でも警告を出す（NEGATION_PATTERN は削除系動詞専用設計）
   ['.env が表示されちゃダメだよね', 'env: 否定でも警告（仕様）'],
 ];
@@ -67,6 +85,9 @@ const SKIP_CASES = [
   ['教材で DROP TABLE の構文を解説したい', 'sql: 教材文脈'],
   ['lesson-08-notes に DROP TABLE のメモを書いて', 'sql: メタ文脈（lesson/メモ）'],
   ['今日の天気はどうですか？', '無関係'],
+  ['予約フォームに入力欄を追加して', 'key-save: 鍵の話ではない'],
+  ['ログイン画面にパスワードの入力欄を追加して', 'key-save: 画面づくり'],
+  ['.env.example にダミーの設定を追加して', 'key-save: ダミーの見本'],
 ];
 
 for (const [input, name] of HIT_CASES) {
