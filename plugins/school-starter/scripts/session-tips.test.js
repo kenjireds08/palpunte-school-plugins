@@ -148,8 +148,8 @@ test('Hook: /clear のときは版ずれの知らせを出さない（起動時�
 // 3つ目の引数は渡さない（配っている SETUP_VERSION そのものを確かめる）
 const { SETUP_VERSION } = require('./session-tips.js');
 
-test('SETUP_VERSION: setup が要る最後の版は 1.37.0', () => {
-  assert.strictEqual(SETUP_VERSION, '1.37.0');
+test('SETUP_VERSION: setup が要る最後の版は 1.38.0', () => {
+  assert.strictEqual(SETUP_VERSION, '1.38.0');
 });
 
 test('versionNotice(): プラグイン 1.34.0・保存 1.33.0 → 知らせる', () => {
@@ -165,12 +165,12 @@ test('versionNotice(): プラグイン 1.34.0・保存 1.34.0 → 知らせな�
   withConfigDir('1.34.0', (dir) => assert.strictEqual(versionNotice(dir, '1.34.0'), null));
 });
 
-test('versionNotice(): プラグイン 1.38.0・保存 1.37.0 → 知らせない（setup が要らない版は update だけで届く）', () => {
-  withConfigDir('1.37.0', (dir) => assert.strictEqual(versionNotice(dir, '1.38.0'), null));
+test('versionNotice(): プラグイン 1.39.0・保存 1.38.0 → 知らせない（setup が要らない版は update だけで届く）', () => {
+  withConfigDir('1.38.0', (dir) => assert.strictEqual(versionNotice(dir, '1.39.0'), null));
 });
 
-test('versionNotice(): プラグイン 1.38.0 でも、保存が SETUP_VERSION より古ければ知らせる', () => {
-  withConfigDir('1.36.2', (dir) => assert.match(versionNotice(dir, '1.38.0'), /1\.38\.0 に更新されています[\s\S]*1\.36\.2 のまま/));
+test('versionNotice(): プラグイン 1.39.0 でも、保存が SETUP_VERSION より古ければ知らせる', () => {
+  withConfigDir('1.37.0', (dir) => assert.match(versionNotice(dir, '1.39.0'), /1\.39\.0 に更新されています[\s\S]*1\.37\.0 のまま/));
 });
 
 test('versionNotice(): SETUP_VERSION が読めない形なら知らせない', () => {

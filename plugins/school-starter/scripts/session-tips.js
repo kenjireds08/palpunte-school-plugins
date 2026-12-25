@@ -64,7 +64,7 @@ const TIPS = [
 // skills・scripts・commands だけを直した版は /plugin update だけで届くので、setup をもう一度とは言わない。
 // references/（setup が ~/.claude/ に配る物）を直した版を出すときは、SETUP_VERSION をその版に上げる。
 //   例: プラグイン 1.34.0・保存 1.33.0 → 知らせる／プラグイン 1.35.0（SETUP_VERSION 1.34.0）・保存 1.34.0 → 知らせない
-const SETUP_VERSION = '1.37.0';
+const SETUP_VERSION = '1.38.0';
 
 // "1.32.0" と "1.33.0" を比べる（a が古ければ負・同じなら 0・新しければ正）。読めない版は null
 function compareVersions(a, b) {
